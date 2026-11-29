@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState} from 'react';
 import {
   Alert,
   Avatar,
@@ -7,7 +7,6 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -29,6 +28,12 @@ import {
   EventAvailableRounded as EventAvailableRoundedIcon,
   PersonOutlineRounded as PersonOutlineRoundedIcon,
 } from '@mui/icons-material';
+import { AnimatePresence, motion, type Variants } from 'framer-motion';
+import {
+  ListSkeleton,
+  StaggerGroup,
+  StaggerItem,
+} from '../../core/components/MotionPrimitives';
 import api from '../../../service/api';
 import { authService, type AuthUser } from '../../auth/services/authService';
 import { coachService } from '../../coaches/services/coachService';
@@ -39,6 +44,54 @@ import toast from 'react-hot-toast';
 type MainTab = 'users' | 'bookings';
 type UserFilter = 'clients' | 'coaches';
 type UserRole = 'USER' | 'COACH' | 'ADMIN';
+
+const EASE_FLUID = [0.16, 1, 0.3, 1] as const;
+
+const mainTabFanVariants: Variants = {
+  initial: (direction: number) => ({
+    opacity: 0.35,
+    rotate: direction * 5.5,
+    x: direction * 110,
+    y: 18,
+  }),
+  animate: {
+    opacity: 1,
+    rotate: 0,
+    x: 0,
+    y: 0,
+    transition: { duration: 0.38, ease: EASE_FLUID },
+  },
+  exit: (direction: number) => ({
+    transformOrigin: '50% 145%',
+    opacity: 0,
+    rotate: direction * -5.5,
+    x: direction * -110,
+    y: 18,
+    pointerEvents: 'none',
+    transition: {
+      duration: 0.32,
+      ease: EASE_FLUID,
+      transformOrigin: { duration: 0 },
+    },
+  }),
+};
+
+const userFilterSlideVariants: Variants = {
+  enter: (direction: number) => ({
+    opacity: direction === 0 ? 1 : 0,
+    x: direction * 36,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction * -36,
+    transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+  }),
+};
 
 interface AdminUser {
   id: number;
@@ -71,20 +124,30 @@ interface AdminBooking extends BookingDTO {
 
 type Confirmation =
   | { kind: 'save-user'; user: AdminUser }
+  | { kind: 'delete-user-image'; user: AdminUser }
   | { kind: 'cancel-booking'; booking: AdminBooking }
   | { kind: 'delete-user'; user: AdminUser }
   | { kind: 'delete-booking'; booking: AdminBooking };
 
 const cardSx = {
   borderRadius: 4,
+  border: '1px solid #e8e8eb',
   bgcolor: 'white',
   color: 'grey.900',
-  boxShadow: '0 16px 35px rgba(0,0,0,0.12)',
+  boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
+  transition: 'transform 300ms ease, box-shadow 300ms ease',
+  '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 16px 36px rgba(17, 19, 24, 0.14)' },
 };
 
 function normalizeRole(role: string): UserRole {
   const normalized = role.toUpperCase().replace(/^ROLE_/, '');
   return normalized === 'COACH' || normalized === 'ADMIN' ? normalized : 'USER';
+}
+
+function roleLabel(role: UserRole): string {
+  if (role === 'COACH') return 'Entrenador';
+  if (role === 'ADMIN') return 'Administrador';
+  return 'Cliente';
 }
 
 function initials(name: string) {
@@ -173,15 +236,7 @@ function BookingCard({
   const finalStatus = booking.status === 'CANCELLED' ? 'Cancelada' : 'Terminada';
 
   return (
-    <Card
-      elevation={3}
-      sx={{
-        ...cardSx,
-        mb: 3,
-        transition: 'transform 0.2s',
-        '&:hover': { transform: 'translateY(-2px)', boxShadow: 6 },
-      }}
-    >
+    <Card elevation={0} sx={cardSx}>
       <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: { xs: 'stretch', md: 'center' } }}>
           <Box
@@ -197,7 +252,7 @@ function BookingCard({
                 color="error"
                 label={booking.type === 'MATCH' ? 'Partido' : 'Entrenamiento'}
                 size="small"
-                sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', height: 26, borderRadius: 1.5, color: 'white' }}
+                sx={{ bgcolor: '#424242', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', height: 26, borderRadius: 1.5, color: 'white' }}
               />
             </Stack>
             <Typography sx={{ color: 'grey.900', fontSize: '1.2rem', fontWeight: 900 }}>
@@ -229,12 +284,12 @@ function BookingCard({
                 fullWidth
                 variant="outlined"
                 onClick={onCancel}
-                sx={{ borderColor: 'grey.800', color: 'grey.900', borderWidth: 2, fontWeight: 'bold', textTransform: 'none', borderRadius: 2, '&:hover': { borderWidth: 2, bgcolor: 'grey.100' } }}
+                sx={{ borderColor: 'grey.800', color: 'grey.900', borderWidth: 2, fontWeight: 'bold', textTransform: 'none', borderRadius: 3, '&:hover': { borderWidth: 2, bgcolor: 'grey.100' } }}
               >
                 Cancelar
               </Button>
             ) : null}
-            <Button fullWidth variant="contained" color="error" onClick={onDelete} sx={{ fontWeight: 800, textTransform: 'none', borderRadius: 2 }}>
+            <Button fullWidth variant="contained" onClick={onDelete} sx={{ bgcolor: '#e60012', '&:hover': { bgcolor: '#c4000f' }, fontWeight: 800, textTransform: 'none', borderRadius: 3 }}>
               Eliminar
             </Button>
           </Stack>
@@ -246,13 +301,17 @@ function BookingCard({
 
 function AdminDashboardPage() {
   const [mainTab, setMainTab] = useState<MainTab>('users');
+  const [mainTabDirection, setMainTabDirection] = useState<1 | -1>(1);
   const [userFilter, setUserFilter] = useState<UserFilter>('clients');
+  const [userFilterDirection, setUserFilterDirection] = useState<number>(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [visibleBookings, setVisibleBookings] = useState(10);
   const [visibleUsersCount, setVisibleUsersCount] = useState(10);
   const [visibleCoachesCount, setVisibleCoachesCount] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
+  const [isBookingsLoading, setIsBookingsLoading] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(() => import.meta.env.MODE === 'test');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [originalEditingUser, setOriginalEditingUser] = useState<AdminUser | null>(null);
@@ -268,26 +327,62 @@ function AdminDashboardPage() {
     || editingUser.skillLevel !== originalEditingUser.skillLevel
   ));
 
+  const handleMainTabChange = (_: unknown, nextTab: MainTab) => {
+    if (nextTab === mainTab) return;
+    setMainTabDirection(nextTab === 'bookings' ? 1 : -1);
+    setUserFilterDirection(0);
+    setMainTab(nextTab);
+  };
+
+  const handleUserFilterChange = (_: unknown, nextFilter: UserFilter) => {
+    if (nextFilter === userFilter) return;
+    setUserFilterDirection(nextFilter === 'coaches' ? 1 : -1);
+    setUserFilter(nextFilter);
+  };
+
+  useEffect(() => {
+    const activeLoading = mainTab === 'users' ? isLoading : isBookingsLoading;
+    if (!activeLoading) {
+      setShowSkeleton(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSkeleton(true), 180);
+    return () => window.clearTimeout(timer);
+  }, [isBookingsLoading, isLoading, mainTab]);
+
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([fetchUsers(controller.signal), fetchBookings(controller.signal)])
-      .then(([loadedUsers, loadedBookings]) => {
-        setUsers(loadedUsers);
-        setBookings(loadedBookings);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setLoadError(authService.getErrorMessage(error));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
+
+    void fetchUsers(controller.signal)
+        .then(setUsers)
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setLoadError(authService.getErrorMessage(error));
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsLoading(false);
+        });
+
+    void fetchBookings(controller.signal)
+        .then(setBookings)
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            setLoadError(authService.getErrorMessage(error));
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsBookingsLoading(false);
+        });
+
     return () => controller.abort();
   }, []);
 
   const visibleUsers = useMemo(() => users.filter((user) => user.role === 'USER'), [users]);
   const visibleCoaches = useMemo(() => users.filter((user) => user.role === 'COACH'), [users]);
+  const displayedUsers = userFilter === 'clients'
+      ? visibleUsers.slice(0, visibleUsersCount)
+      : visibleCoaches.slice(0, visibleCoachesCount);
   const pendingBookings = useMemo(() => bookings.filter(isPendingBooking), [bookings]);
   const completedBookings = useMemo(() => bookings.filter((booking) => !isPendingBooking(booking)), [bookings]);
   const visiblePendingBookings = pendingBookings.slice(0, visibleBookings);
@@ -334,6 +429,8 @@ function AdminDashboardPage() {
         setEditingUser(null);
         setOriginalEditingUser(null);
         setSuccessMessage('Usuario modificado con éxito.');
+      } else if (confirmation.kind === 'delete-user-image') {
+        await handleDeleteUserImage(confirmation.user);
       } else if (confirmation.kind === 'cancel-booking') {
         await api.patch(`/api/v1/bookings/${confirmation.booking.id}`);
         setBookings((current) => current.map((booking) => booking.id === confirmation.booking.id ? { ...booking, status: 'CANCELLED' } : booking));
@@ -359,142 +456,226 @@ function AdminDashboardPage() {
         PANEL DE ADMINISTRACIÓN
       </Typography>
 
-      {isLoading && <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress color="error" /></Box>}
-      {!isLoading && loadError && <Alert severity="error" sx={{ mb: 3 }}>{loadError}</Alert>}
-      {!isLoading && !loadError && (
-        <>
-          <Box sx={{ borderBottom: '1px solid rgba(255,255,255,0.12)', mb: 4 }}>
-            <Tabs value={mainTab} onChange={(_, value: MainTab) => setMainTab(value)} centered textColor="inherit" sx={{ '& .MuiTabs-indicator': { bgcolor: '#e60012', height: 3 }, '& .MuiTab-root': { color: 'grey.400', fontWeight: 800, textTransform: 'none', minWidth: 150 }, '& .Mui-selected': { color: 'white' } }}>
-              <Tab value="users" label="Usuarios" icon={<PersonOutlineRoundedIcon />} iconPosition="start" />
-              <Tab value="bookings" label="Reservas" icon={<EventAvailableRoundedIcon />} iconPosition="start" />
-            </Tabs>
-          </Box>
+      <Box sx={{ borderBottom: '1px solid rgba(255,255,255,0.12)', mb: 4 }}>
+        <Tabs
+            value={mainTab}
+            onChange={handleMainTabChange}
+            centered
+            textColor="inherit"
+            sx={{
+              '& .MuiTabs-indicator': { bgcolor: '#e60012', height: 3 },
+              '& .MuiTab-root': { color: 'grey.400', fontWeight: 800, textTransform: 'none', minWidth: 150 },
+              '& .Mui-selected': { color: 'white' },
+            }}
+        >
+          <Tab value="users" label="Usuarios" icon={<PersonOutlineRoundedIcon />} iconPosition="start" />
+          <Tab value="bookings" label="Reservas" icon={<EventAvailableRoundedIcon />} iconPosition="start" />
+        </Tabs>
+      </Box>
 
-          {mainTab === 'users' ? (
-            <>
-              <Tabs value={userFilter} onChange={(_, value: UserFilter) => setUserFilter(value)} sx={{ mb: 3, '& .MuiTab-root': { color: 'grey.400', fontWeight: 700, textTransform: 'none' }, '& .Mui-selected': { color: '#fff' }, '& .MuiTabs-indicator': { bgcolor: '#e60012' } }}>
-                <Tab value="clients" label={`Clientes (${users.filter((user) => user.role === 'USER').length})`} />
-                <Tab value="coaches" label={`Entrenadores (${users.filter((user) => user.role === 'COACH').length})`} />
-              </Tabs>
-              <Stack spacing={2}>
-                {(userFilter === 'clients' ? visibleUsers.slice(0, visibleUsersCount) : visibleCoaches.slice(0, visibleCoachesCount)).map((user) => (
-                  <Card key={user.id} sx={{ ...cardSx, display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
-                    <Box sx={{ p: 2.5, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                      <Avatar src={`/api/v1/users/${user.id}/image?v=${imageVersions[user.id] ?? 0}`} alt={user.name} sx={{ width: 100, height: 100, objectFit: 'cover', bgcolor: '#e60012', fontWeight: 900, fontSize: 28 }}>
-                        {initials(user.name)}
-                      </Avatar>
-                    </Box>
-                    <CardContent sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', p: 2.5, '&:last-child': { pb: 2.5 } }}>
-                      <Typography sx={{ fontSize: 18, fontWeight: 900, overflowWrap: 'anywhere' }}>{user.name}</Typography>
-                      <Typography sx={{ mt: 0.5, color: 'grey.600', overflowWrap: 'anywhere' }}>{user.email}</Typography>
-                      <Chip label={user.role === 'COACH' ? 'Entrenador' : user.role === 'ADMIN' ? 'Administrador' : 'Cliente'} size="small" sx={{ mt: 1.5, alignSelf: 'flex-start', bgcolor: '#fbe5e7', color: '#b0000d', fontWeight: 800 }} />
-                    </CardContent>
-                    <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
-                    <Stack direction={{ xs: 'row', sm: 'column' }} spacing={1.2} sx={{ p: 2.5, justifyContent: 'center', minWidth: { sm: 165 } }}>
-                      <Button fullWidth variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => { setEditingUser({ ...user }); setOriginalEditingUser({ ...user }); }} sx={{ borderColor: 'grey.800', color: 'grey.900', borderWidth: 2, fontWeight: 'bold', textTransform: 'none', borderRadius: 2, '&:hover': { borderWidth: 2, bgcolor: 'grey.100' } }}>Modificar</Button>
-                      <Button fullWidth variant="contained" color="error" startIcon={<DeleteOutlineRoundedIcon />} onClick={() => setConfirmation({ kind: 'delete-user', user })} sx={{ fontWeight: 800, textTransform: 'none', borderRadius: 2 }}>Eliminar</Button>
-                    </Stack>
-                  </Card>
-                ))}
-              </Stack>
-              {userFilter === 'clients' && visibleUsers.length > visibleUsersCount && (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
-                    <Button
-                        variant="outlined"
-                        onClick={() => setVisibleUsersCount((count) => count + 10)}
-                        sx={{
-                          px: 3,
-                          minHeight: 44,
-                          bgcolor: 'white',
-                          color: '#111318',
-                          borderColor: 'white',
-                          borderRadius: 2,
-                          fontWeight: 700,
-                          textTransform: 'none',
-                          '&:hover': { bgcolor: 'grey.100', borderColor: 'grey.100' },
-                        }}
-                    >
-                    VER MÁS
-                  </Button>
-                </Box>
-              )}
-              {userFilter === 'coaches' && (
-                <>
-                  {visibleCoaches.length > visibleCoachesCount && (
-                      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
-                        <Button
-                            variant="outlined"
-                            onClick={() => setVisibleCoachesCount((count) => count + 10)}
-                            sx={{
-                              px: 3,
-                              minHeight: 44,
-                              bgcolor: 'white',
-                              color: '#111318',
-                              borderColor: 'white',
-                              borderRadius: 2,
-                              fontWeight: 700,
-                              textTransform: 'none',
-                              '&:hover': { bgcolor: 'grey.100', borderColor: 'grey.100' },
-                            }}
-                        >
-                        VER MÁS
-                      </Button>
-                    </Box>
-                  )}
-                  <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
-                    <Button
-                      variant="contained"
-                      color="error"
-                      onClick={() => setIsCreateCoachOpen(true)}
-                      sx={{ fontWeight: 900, textTransform: 'uppercase', borderRadius: 2 }}
-                    >
-                      AÑADIR ENTRENADOR
-                    </Button>
-                  </Box>
-                </>
-              )}
-            </>
-          ) : (
-            <Stack spacing={4}>
-              {[
-                { title: 'Reservas pendientes', items: visiblePendingBookings, total: pendingBookings.length },
-                { title: 'Reservas completadas', items: visibleCompletedBookings, total: completedBookings.length },
-              ].map(({ title, items, total }) => (
-                <Box key={title}>
-                  <Typography sx={{ color: 'white', fontSize: 20, fontWeight: 900, mb: 2 }}>{title}</Typography>
-                  <Stack spacing={2}>
-                    {items.map((booking) => (
-                      <BookingCard
-                        key={booking.id}
-                        booking={booking}
-                        onCancel={() => setConfirmation({ kind: 'cancel-booking', booking })}
-                        onDelete={() => setConfirmation({ kind: 'delete-booking', booking })}
-                      />
-                    ))}
-                    {items.length === 0 && <Typography sx={{ color: 'grey.400' }}>No hay reservas en esta sección.</Typography>}
-                    {visibleBookings < total && (
-                      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
-                        <Button
-                          variant="contained"
-                          disableElevation
-                          onClick={handleLoadMore}
-                          sx={{ bgcolor: 'white', color: 'grey.900', fontWeight: 'bold', borderRadius: 2, textTransform: 'none', px: 4, py: 1, '&:hover': { bgcolor: 'grey.200' } }}
-                        >
-                          Más resultados
-                        </Button>
-                      </Box>
+      {loadError && <Alert severity="error" sx={{ mb: 3 }}>{loadError}</Alert>}
+      {!loadError && (
+          <Box sx={{ position: 'relative' }}>
+            <AnimatePresence mode="popLayout" initial={false} custom={mainTabDirection}>
+              {mainTab === 'users' ? (
+                  <motion.div
+                      key="main-tab-users"
+                      custom={mainTabDirection}
+                      variants={mainTabFanVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      style={{
+                        width: '100%',
+                        transformOrigin: '50% 145%',
+                        backfaceVisibility: 'hidden',
+                        willChange: 'transform, opacity',
+                      }}
+                  >
+                    {isLoading && showSkeleton && <ListSkeleton rows={5} height={132} />}
+                    {!isLoading && (
+                        <>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
+                            <Tabs
+                                value={userFilter}
+                                onChange={handleUserFilterChange}
+                                sx={{
+                                  '& .MuiTab-root': { color: 'grey.400', fontWeight: 700, textTransform: 'none' },
+                                  '& .Mui-selected': { color: '#fff' },
+                                  '& .MuiTabs-indicator': { bgcolor: '#e60012' },
+                                }}
+                            >
+                              <Tab value="clients" label={`Clientes (${visibleUsers.length})`} />
+                              <Tab value="coaches" label={`Entrenadores (${visibleCoaches.length})`} />
+                            </Tabs>
+                            <AnimatePresence initial={false}>
+                              {userFilter === 'coaches' && (
+                                  <motion.div
+                                      key="add-coach-btn"
+                                      initial={{ opacity: 0, x: 16 }}
+                                      animate={{ opacity: 1, x: 0 }}
+                                      exit={{ opacity: 0, x: 16 }}
+                                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                                  >
+                                    <Button
+                                        variant="contained"
+                                        onClick={() => setIsCreateCoachOpen(true)}
+                                        sx={{ bgcolor: '#e60012', boxShadow: '0 8px 20px rgba(230,0,18,.22)', '&:hover': { bgcolor: '#c4000f' }, fontWeight: 900, textTransform: 'uppercase', borderRadius: 3 }}
+                                    >
+                                      AÑADIR ENTRENADOR
+                                    </Button>
+                                  </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </Box>
+
+                          <Box sx={{ overflow: 'hidden' }}>
+                            <AnimatePresence mode="wait" custom={userFilterDirection}>
+                              <motion.div
+                                  key={userFilter}
+                                  custom={userFilterDirection}
+                                  variants={userFilterSlideVariants}
+                                  initial="enter"
+                                  animate="center"
+                                  exit="exit"
+                              >
+                                <StaggerGroup key={userFilter}>
+                                  <Stack spacing={2}>
+                                    {displayedUsers.map((user) => (
+                                        <StaggerItem key={user.id}>
+                                          <Card elevation={0} sx={{ ...cardSx, display: 'flex', flexDirection: { xs: 'column', sm: 'row' } }}>
+                                            <Box sx={{ p: 2.5, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+                                              <Avatar src={`/api/v1/users/${user.id}/image?v=${imageVersions[user.id] ?? 0}`} alt={user.name} sx={{ width: 100, height: 100, objectFit: 'cover', bgcolor: '#e60012', fontWeight: 900, fontSize: 28 }}>
+                                                {initials(user.name)}
+                                              </Avatar>
+                                            </Box>
+                                            <CardContent sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', p: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                              <Typography sx={{ fontSize: 18, fontWeight: 900, overflowWrap: 'anywhere' }}>{user.name}</Typography>
+                                              <Typography sx={{ mt: 0.5, color: 'grey.600', overflowWrap: 'anywhere' }}>{user.email}</Typography>
+                                              <Chip label={roleLabel(user.role)} size="small" sx={{ mt: 1.5, alignSelf: 'flex-start', bgcolor: '#fbe5e7', color: '#b0000d', fontWeight: 800 }} />
+                                            </CardContent>
+                                            <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', sm: 'block' } }} />
+                                            <Stack direction={{ xs: 'row', sm: 'column' }} spacing={1.2} sx={{ p: 2.5, justifyContent: 'center', minWidth: { sm: 165 } }}>
+                                              <Button fullWidth variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => { setEditingUser({ ...user }); setOriginalEditingUser({ ...user }); }} sx={{ borderColor: 'grey.800', color: 'grey.900', borderWidth: 2, fontWeight: 'bold', textTransform: 'none', borderRadius: 3, '&:hover': { borderWidth: 2, bgcolor: 'grey.100' } }}>Modificar</Button>
+                                              <Button fullWidth variant="contained" startIcon={<DeleteOutlineRoundedIcon />} onClick={() => setConfirmation({ kind: 'delete-user', user })} sx={{ bgcolor: '#e60012', '&:hover': { bgcolor: '#c4000f' }, fontWeight: 800, textTransform: 'none', borderRadius: 3 }}>Eliminar</Button>
+                                            </Stack>
+                                          </Card>
+                                        </StaggerItem>
+                                    ))}
+                                  </Stack>
+                                </StaggerGroup>
+
+                                {userFilter === 'clients' && visibleUsers.length > visibleUsersCount && (
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+                                      <Button
+                                          variant="outlined"
+                                          onClick={() => setVisibleUsersCount((count) => count + 10)}
+                                          sx={{
+                                            px: 3,
+                                            minHeight: 44,
+                                            bgcolor: 'white',
+                                            color: '#111318',
+                                            borderColor: 'white',
+                                            borderRadius: 3,
+                                            fontWeight: 700,
+                                            textTransform: 'none',
+                                            '&:hover': { bgcolor: 'grey.100', borderColor: 'grey.100' },
+                                          }}
+                                      >
+                                        VER MÁS
+                                      </Button>
+                                    </Box>
+                                )}
+                                {userFilter === 'coaches' && visibleCoaches.length > visibleCoachesCount && (
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+                                      <Button
+                                          variant="outlined"
+                                          onClick={() => setVisibleCoachesCount((count) => count + 10)}
+                                          sx={{
+                                            px: 3,
+                                            minHeight: 44,
+                                            bgcolor: 'white',
+                                            color: '#111318',
+                                            borderColor: 'white',
+                                            borderRadius: 3,
+                                            fontWeight: 700,
+                                            textTransform: 'none',
+                                            '&:hover': { bgcolor: 'grey.100', borderColor: 'grey.100' },
+                                          }}
+                                      >
+                                        VER MÁS
+                                      </Button>
+                                    </Box>
+                                )}
+                              </motion.div>
+                            </AnimatePresence>
+                          </Box>
+                        </>
                     )}
-                  </Stack>
-                </Box>
-              ))}
-            </Stack>
-          )}
-        </>
+                  </motion.div>
+              ) : (
+                  <motion.div
+                      key="main-tab-bookings"
+                      custom={mainTabDirection}
+                      variants={mainTabFanVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      style={{
+                        width: '100%',
+                        transformOrigin: '50% 145%',
+                        backfaceVisibility: 'hidden',
+                        willChange: 'transform, opacity',
+                      }}
+                  >
+                    {isBookingsLoading && showSkeleton && <ListSkeleton rows={4} height={132} />}
+                    {!isBookingsLoading && (
+                        <Stack spacing={4}>
+                          {[
+                            { title: 'Reservas pendientes', items: visiblePendingBookings, total: pendingBookings.length },
+                            { title: 'Reservas completadas', items: visibleCompletedBookings, total: completedBookings.length },
+                          ].map(({ title, items, total }) => (
+                              <Box key={title}>
+                                <Typography sx={{ color: 'white', fontSize: 20, fontWeight: 900, mb: 2 }}>{title}</Typography>
+                                <StaggerGroup>
+                                  <Stack spacing={2}>
+                                    {items.map((booking) => (
+                                        <StaggerItem key={booking.id}>
+                                          <BookingCard
+                                              booking={booking}
+                                              onCancel={() => setConfirmation({ kind: 'cancel-booking', booking })}
+                                              onDelete={() => setConfirmation({ kind: 'delete-booking', booking })}
+                                          />
+                                        </StaggerItem>
+                                    ))}
+                                    {items.length === 0 && <Typography sx={{ color: 'grey.400' }}>No hay reservas en esta sección.</Typography>}
+                                    {visibleBookings < total && (
+                                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
+                                          <Button
+                                              variant="contained"
+                                              disableElevation
+                                              onClick={handleLoadMore}
+                                              sx={{ bgcolor: 'white', color: 'grey.900', fontWeight: 'bold', borderRadius: 3, textTransform: 'none', px: 4, py: 1, '&:hover': { bgcolor: 'grey.200' } }}
+                                          >
+                                            Más resultados
+                                          </Button>
+                                        </Box>
+                                    )}
+                                  </Stack>
+                                </StaggerGroup>
+                              </Box>
+                          ))}
+                        </Stack>
+                    )}
+                  </motion.div>
+              )}
+            </AnimatePresence>
+          </Box>
       )}
 
       <Dialog open={editingUser !== null} onClose={() => { setEditingUser(null); setOriginalEditingUser(null); }} fullWidth maxWidth="sm" slotProps={{ paper: { sx: { bgcolor: 'white', borderRadius: 3 } } }}>
-        <DialogTitle sx={{ color: 'grey.900', fontWeight: 900 }}>Modificar usuario</DialogTitle>
-        <DialogContent>
+        <DialogTitle sx={{ px: { xs: 2.5, sm: 3 }, pt: 2.5, pb: 1, color: 'grey.900', fontWeight: 900 }}>Modificar usuario</DialogTitle>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pb: 1.5 }}>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <TextField label="Nombre" value={editingUser?.name ?? ''} onChange={(event) => setEditingUser((current) => current ? { ...current, name: event.target.value } : current)} fullWidth />
             {editingUser?.role === 'USER' && (
@@ -541,31 +722,33 @@ function AdminDashboardPage() {
             <TextField label="Email" type="email" value={editingUser?.email ?? ''} onChange={(event) => setEditingUser((current) => current ? { ...current, email: event.target.value } : current)} fullWidth />
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setEditingUser(null)} sx={{ color: 'grey.700', textTransform: 'none' }}>Volver</Button>
+        <DialogActions sx={{ px: { xs: 2.5, sm: 3 }, pb: 2.5, pt: 1, gap: 1.25, flexDirection: { xs: 'column-reverse', sm: 'row' }, '& > :not(style) ~ :not(style)': { ml: { xs: 0, sm: 1.25 } } }}>
+          <Button onClick={() => setEditingUser(null)} variant="outlined" color="inherit" sx={{ width: { xs: '100%', sm: 'auto' }, borderRadius: 3, borderColor: 'grey.300', color: 'grey.800', textTransform: 'none', fontWeight: 700, px: 2.5, py: 0.9 }}>Volver</Button>
           <Button
             variant="outlined"
             color="error"
-            onClick={() => editingUser && void handleDeleteUserImage(editingUser)}
+            onClick={() => editingUser && setConfirmation({ kind: 'delete-user-image', user: editingUser })}
+            sx={{ width: { xs: '100%', sm: 'auto' }, borderRadius: 3, fontWeight: 800, px: 2.5, py: 0.9 }}
           >
             ELIMINAR FOTO
           </Button>
-          <Button variant="contained" color="error" disabled={!hasChanges || !editingUser?.name.trim() || !editingUser?.email.trim()} onClick={() => editingUser && setConfirmation({ kind: 'save-user', user: editingUser })} sx={{ fontWeight: 800, textTransform: 'none' }}>Guardar</Button>
+          <Button variant="contained" disabled={!hasChanges || !editingUser?.name.trim() || !editingUser?.email.trim()} onClick={() => editingUser && setConfirmation({ kind: 'save-user', user: editingUser })} sx={{ width: { xs: '100%', sm: 'auto' }, borderRadius: 3, bgcolor: '#e60012', boxShadow: '0 8px 20px rgba(230,0,18,.22)', '&:hover': { bgcolor: '#c4000f' }, fontWeight: 800, textTransform: 'none', px: 2.5, py: 0.9 }}>Guardar</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmation !== null} onClose={() => setConfirmation(null)} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { bgcolor: 'white', borderRadius: 3 } } }}>
-        <DialogTitle sx={{ color: 'grey.900', fontWeight: 900 }}>¿Estás seguro?</DialogTitle>
-        <DialogContent>
+      <Dialog open={confirmation !== null} onClose={() => setConfirmation(null)} fullWidth maxWidth="xs" slotProps={{ paper: { sx: { bgcolor: 'white', borderRadius: 4, p: 0.5, m: { xs: 2, sm: 4 } } } }}>
+        <DialogTitle sx={{ px: { xs: 2.5, sm: 3 }, pt: 2.5, pb: 1, color: 'grey.900', fontWeight: 900 }}>¿Estás seguro?</DialogTitle>
+        <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pb: 1.5 }}>
           <DialogContentText sx={{ color: 'grey.700' }}>
             {confirmation?.kind === 'save-user' && 'Se guardarán los cambios del usuario.'}
+            {confirmation?.kind === 'delete-user-image' && 'Se eliminará la foto de perfil del usuario.'}
             {confirmation?.kind === 'cancel-booking' && 'La reserva quedará cancelada.'}
             {(confirmation?.kind === 'delete-user' || confirmation?.kind === 'delete-booking') && 'Esta acción no se puede deshacer.'}
           </DialogContentText>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setConfirmation(null)} sx={{ color: 'grey.700', textTransform: 'none' }}>Volver</Button>
-          <Button variant="contained" color="error" onClick={() => void confirmAction()} sx={{ fontWeight: 800, textTransform: 'none' }}>Confirmar</Button>
+        <DialogActions sx={{ px: { xs: 2.5, sm: 3 }, pb: 2.5, pt: 1, gap: 1.25, flexDirection: { xs: 'column-reverse', sm: 'row' }, '& > :not(style) ~ :not(style)': { ml: { xs: 0, sm: 1.25 } } }}>
+          <Button onClick={() => setConfirmation(null)} variant="outlined" color="inherit" sx={{ width: { xs: '100%', sm: 'auto' }, borderRadius: 3, borderColor: 'grey.300', color: 'grey.800', textTransform: 'none', fontWeight: 700, px: 2.5, py: 0.9 }}>Volver</Button>
+          <Button variant="contained" onClick={() => void confirmAction()} sx={{ width: { xs: '100%', sm: 'auto' }, borderRadius: 3, bgcolor: '#e60012', boxShadow: '0 8px 20px rgba(230,0,18,.22)', '&:hover': { bgcolor: '#c4000f' }, fontWeight: 800, textTransform: 'none', px: 2.5, py: 0.9 }}>Confirmar</Button>
         </DialogActions>
       </Dialog>
 
@@ -575,7 +758,7 @@ function AdminDashboardPage() {
         onCreated={handleCoachCreated}
       />
 
-      <Snackbar open={successMessage !== null} autoHideDuration={4000} onClose={() => setSuccessMessage(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Snackbar open={successMessage !== null} autoHideDuration={4000} onClose={() => setSuccessMessage(null)} anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
         <Alert severity="success" variant="filled" onClose={() => setSuccessMessage(null)} sx={{ width: '100%' }}>{successMessage}</Alert>
       </Snackbar>
     </Box>

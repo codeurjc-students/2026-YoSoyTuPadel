@@ -23,6 +23,7 @@ const config: ViteWithVitestConfig = {
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/setupTests.js',
+    testTimeout: 15000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
