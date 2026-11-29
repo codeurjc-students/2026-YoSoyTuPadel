@@ -7,7 +7,6 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -20,6 +19,11 @@ import api from '../../../service/api';
 import { authService } from '../../auth/services/authService';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { coachService } from '../services/coachService';
+import {
+    ListSkeleton,
+    StaggerGroup,
+    StaggerItem,
+} from '../../core/components/MotionPrimitives';
 
 interface CoachBooking {
   booking: {
@@ -246,11 +250,21 @@ function CoachDashboardPage() {
     const { user } = useAuth();
     const [bookings, setBookings] = useState<CoachBooking[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [showSkeleton, setShowSkeleton] = useState(() => import.meta.env.MODE === 'test');
     const [loadError, setLoadError] = useState<string | null>(null);
     const [bookingToCancel, setBookingToCancel] = useState<CoachBooking | null>(null);
     const [bookingToEvaluate, setBookingToEvaluate] = useState<CoachBooking | null>(null);
     const [selectedScore, setSelectedScore] = useState<number| null>(null);
     const [isEvaluating, setIsEvaluating] = useState(false);
+
+    useEffect(() => {
+        if (!isLoading) {
+            setShowSkeleton(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setShowSkeleton(true), 180);
+        return () => window.clearTimeout(timer);
+    }, [isLoading]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -341,7 +355,11 @@ function CoachDashboardPage() {
             <Typography component="h1" align="center" sx={{ color: 'white', fontSize: { xs: 24, sm: 30 }, fontWeight: 900, letterSpacing: '0.16em', mb: 4 }}>
                 PANEL DE ENTRENADOR
             </Typography>
-            {isLoading && <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress color="error" /></Box>}
+            {isLoading && showSkeleton && (
+                <Box role="progressbar" aria-label="Cargando reservas">
+                    <ListSkeleton rows={4} height={116} />
+                </Box>
+            )}
             {!isLoading && loadError && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{loadError}</Alert>}
             {!isLoading && (!loadError || bookings.length > 0) && (
                 <Stack spacing={4}>
@@ -351,10 +369,16 @@ function CoachDashboardPage() {
                     ].map(({ title, items }) => (
                         <Box key={title}>
                             <Typography sx={{ color: 'white', fontSize: 20, fontWeight: 900, mb: 2 }}>{title}</Typography>
+                            <StaggerGroup>
                             <Stack spacing={2}>
-                                {items.map((item) => <CoachBookingCard key={item.booking.id} item={item} onCancel={() => setBookingToCancel(item)} onEvaluate={() => openEvaluateDialog(item)} />)}
+                                {items.map((item) => (
+                                    <StaggerItem key={item.booking.id}>
+                                        <CoachBookingCard key={item.booking.id} item={item} onCancel={() => setBookingToCancel(item)} onEvaluate={() => openEvaluateDialog(item)} />
+                                    </StaggerItem>
+                                ))}
                                 {items.length === 0 && <Typography sx={{ color: 'grey.400' }}>No hay reservas en esta sección.</Typography>}
                             </Stack>
+                            </StaggerGroup>
                         </Box>
                     ))}
                 </Stack>

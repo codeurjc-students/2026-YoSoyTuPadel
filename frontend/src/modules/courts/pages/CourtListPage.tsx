@@ -18,8 +18,15 @@ import {
   Typography,
 } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
+import {
+    CardGridSkeleton,
+    getCardZoomState,
+    RevealBlock,
+    StaggerGroup,
+    StaggerItem,
+} from '../../core/components/MotionPrimitives';
 import { courtService, parseCoordinates, type PreCourtDTO } from '../services/courtService';
 import CourtMap from '../components/CourtMiniMap';
 
@@ -27,6 +34,7 @@ const PAGE_SIZE = 10;
 
 function CourtListPage() {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = user?.role.toUpperCase().replace(/^ROLE_/, '') === 'ADMIN';
   const [courts, setCourts] = useState<PreCourtDTO[]>([]);
   const [totalCourts, setTotalCourts] = useState(0);
@@ -35,6 +43,7 @@ function CourtListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [zoomingCourtId, setZoomingCourtId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmCreate, setConfirmCreate] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -135,7 +144,8 @@ function CourtListPage() {
 
   return (
     <Box component="section" sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 4, sm: 6 } }}>
-      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { sm: 'end' }, gap: 2, mb: 4 }}>
+      <RevealBlock>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { sm: 'end' }, gap: 2, mb: 4 }}>
         <Box>
             <Button
                 component={Link}
@@ -178,12 +188,11 @@ function CourtListPage() {
               Nueva pista
             </Button>
         )}
-      </Box>
+        </Box>
+      </RevealBlock>
 
       {isLoading && (
-        <Box role="status" aria-label="Cargando pistas" sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-          <CircularProgress color="error" />
-        </Box>
+          <CardGridSkeleton cards={6} height={310} ariaLabel="Cargando pistas" />
       )}
 
       {error && (
@@ -209,24 +218,38 @@ function CourtListPage() {
       )}
 
       {courts.length > 0 && (
+        <StaggerGroup>
         <Grid container spacing={2.5}>
           {courts.map((court) => {
+          const isZooming = zoomingCourtId === court.id;
+          const isDimmed = zoomingCourtId !== null && !isZooming;
             return (
               <Grid key={court.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+               <StaggerItem sx={{ height: '100%' }}>
                 <Card
+                  data-zoom-card
                   elevation={0}
                   sx={{
-                    height: '100%',
-                    overflow: 'hidden',
-                    border: '1px solid #e8e8eb',
-                    borderRadius: 4,
-                    bgcolor: 'white',
-                    boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
-                    transition: 'transform 300ms ease, box-shadow 300ms ease',
-                    '&:hover': {
-                      transform: 'translateY(-4px)',
-                    boxShadow: '0 16px 36px rgba(17, 19, 24, 0.14)',
-                    },
+                      position: 'relative',
+                      zIndex: isZooming ? 2 : 1,
+                      height: '100%',
+                      overflow: 'hidden',
+                      border: '1px solid',
+                      borderColor: isZooming ? '#e60012' : '#e8e8eb',
+                      borderRadius: 4,
+                      bgcolor: 'white',
+                      opacity: isDimmed ? 0.45 : 1,
+                      transform: isZooming ? 'scale(1.04)' : isDimmed ? 'scale(0.97)' : undefined,
+                      boxShadow: isZooming
+                          ? '0 24px 54px rgba(230, 0, 18, 0.36)'
+                          : '0 12px 32px rgba(17, 19, 24, 0.08)',
+                      transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, box-shadow 300ms ease, border-color 200ms ease',
+                      '&:hover': {
+                          transform: isZooming ? 'scale(1.04)' : 'translateY(-4px)',
+                          boxShadow: isZooming
+                              ? '0 24px 54px rgba(230, 0, 18, 0.36)'
+                              : '0 16px 36px rgba(17, 19, 24, 0.14)',
+                      },
                   }}
                 >
                 <Box sx={{ height: 176, overflow: 'hidden', borderBottom: '1px solid #e8e8eb', bgcolor: '#f0f1f4' }}>
@@ -263,6 +286,11 @@ function CourtListPage() {
                       <Button
                         component={Link}
                         to={`/courts/${court.id}`}
+                        onClick={(event) => {
+                            event.preventDefault();
+                            setZoomingCourtId(court.id);
+                            void navigate(`/courts/${court.id}`, { state: getCardZoomState(event) });
+                        }}
                         variant="contained"
                         disabled={!court.isAvailable && !isAdmin}
                         sx={{
@@ -305,10 +333,12 @@ function CourtListPage() {
                     </Box>
                   </CardContent>
                 </Card>
+               </StaggerItem>
               </Grid>
             );
           })}
         </Grid>
+        </StaggerGroup>
       )}
 
       {!isLoading && hasMore && (

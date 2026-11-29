@@ -21,6 +21,7 @@ import {
 } from '@mui/material';
 import { AccessTimeRounded as AccessTimeRoundedIcon } from '@mui/icons-material';
 import DirectionsRoundedIcon from '@mui/icons-material/DirectionsRounded';
+import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { courtService, parseCoordinates, type CourtDTO } from '../services/courtService';
@@ -33,6 +34,29 @@ const spanishWeekdayDate = new Intl.DateTimeFormat('es-ES', {
   day: '2-digit',
   month: 'short',
 });
+
+const hoursSlideVariants: Variants = {
+    enter: (direction: number) => ({
+        opacity: 0,
+        x: direction * 26,
+    }),
+    center: {
+        opacity: 1,
+        x: 0,
+        transition: {
+            duration: 0.22,
+            ease: [0.22, 1, 0.36, 1],
+        },
+    },
+    exit: (direction: number) => ({
+        opacity: 0,
+        x: direction * -26,
+        transition: {
+            duration: 0.16,
+            ease: [0.22, 1, 0.36, 1],
+        },
+    }),
+};
 
 function formatDate(date: Date): string {
   const year = date.getFullYear();
@@ -102,6 +126,15 @@ function CourtDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()));
   const [selectedTime, setSelectedTime] = useState('');
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
+
+  const handleSelectDate = (nextDate: string) => {
+     if (nextDate === selectedDate) return;
+     setSlideDirection(nextDate > selectedDate ? 1 : -1);
+     setSelectedDate(nextDate);
+     setSelectedTime('');
+  };
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSuccessDialogOpen, setIsSuccessDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -434,7 +467,7 @@ function CourtDetailPage() {
                   '&::-webkit-scrollbar-thumb': { bgcolor: '#d0d3da', borderRadius: 5 },
                   }}
                 >
-                  {bookingDays.map((date, index) => {
+                {bookingDays.map((date, index) => {
                   const value = formatDate(date);
                   const label = index === 0
                     ? `Hoy, ${spanishDate.format(date)}`
@@ -443,14 +476,16 @@ function CourtDetailPage() {
                   return (
                     <Button
                       key={value}
-                      variant={isSelected ? 'contained' : 'outlined'}
-                      color={isSelected ? 'error' : 'inherit'}
+                      variant="outlined"
+                      color="inherit"
                       aria-pressed={isSelected}
-                      onClick={() => {
-                        setSelectedDate(value);
-                        setSelectedTime('');
+                      onClick={(event) => {
+                          event.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+                          handleSelectDate(value);
                       }}
                       sx={{
+                        position: 'relative',
+                        overflow: 'hidden',
                         flex: '0 0 auto',
                         px: 1.5,
                         minHeight: 42,
@@ -459,15 +494,36 @@ function CourtDetailPage() {
                         textTransform: 'none',
                         fontWeight: 700,
                         color: isSelected ? 'white' : '#515866',
-                        borderColor: '#d8dbe1',
-                        bgcolor: isSelected ? undefined : '#f0f1f4',
+                        borderColor: isSelected ? '#e60012' : '#d8dbe1',
+                        bgcolor: '#f0f1f4',
+                        transition: 'color 200ms ease, border-color 200ms ease, background-color 200ms ease',
                         '&:hover': {
-                          bgcolor: isSelected ? '#c4000f' : '#e5e7eb',
-                          borderColor: isSelected ? '#c4000f' : '#c5c9d2',
+                            bgcolor: isSelected ? '#f0f1f4' : '#e5e7eb',
+                            borderColor: isSelected ? '#c4000f' : '#c5c9d2',
+                        },
+                        '&:hover .day-pill-bg': {
+                            bgcolor: '#c4000f',
                         },
                       }}
                     >
+                        {isSelected && (
+                            <Box
+                                component={motion.span}
+                                className="day-pill-bg"
+                                layoutId="court-selected-day-pill"
+                                transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                sx={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    borderRadius: 'inherit',
+                                    bgcolor: '#e60012',
+                                    zIndex: 0,
+                                }}
+                            />
+                        )}
+                    <Box component="span" sx={{ position: 'relative', zIndex: 1 }}>
                       {label}
+                    </Box>
                     </Button>
                   );
                   })}
@@ -486,33 +542,56 @@ function CourtDetailPage() {
               <Typography variant="overline" sx={{ display: 'block', mt: 2.5, color: '#16181d', fontWeight: 900, letterSpacing: '0.14em' }}>
                 Horas disponibles
               </Typography>
-              {selectedDay && (
-                <Typography variant="caption" sx={{ display: 'block', mb: 1.25, color: '#626875' }}>
-                  {spanishWeekdayDate.format(selectedDay)}
-                </Typography>
-              )}
-              <Box sx={{ position: 'relative' }}>
+                {selectedDay && (
+                    <Box sx={{ overflow: 'hidden', mb: 1.25 }}>
+                        <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+                            <Typography
+                                component={motion.span}
+                                key={selectedDate}
+                                custom={slideDirection}
+                                variants={hoursSlideVariants}
+                                initial="enter"
+                                animate="center"
+                                exit="exit"
+                                variant="caption"
+                                sx={{ display: 'block', color: '#626875' }}
+                            >
+                                {spanishWeekdayDate.format(selectedDay)}
+                            </Typography>
+                        </AnimatePresence>
+                    </Box>
+                )}
+                <Box sx={{ position: 'relative', overflow: 'hidden' }}>
                 {isLoadingAvailability && (
-                  <Box role="status" aria-label="Consultando horarios" sx={{
+                <Box role="status" aria-label="Consultando horarios" sx={{
                     position: 'absolute',
                     inset: 0,
                     display: 'grid',
                     placeItems: 'center',
                     zIndex: 1,
-                  }}>
+                }}>
                     <CircularProgress size={24} color="error" />
-                  </Box>
+                </Box>
                 )}
+                <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+                    <motion.div
+                        key={selectedDate}
+                        custom={slideDirection}
+                        variants={hoursSlideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                    >
                 {!isLoadingAvailability && !availabilityError && availableSlots.length === 0 ? (
-                  <Box sx={{ py: 4, px: 2, textAlign: 'center', bgcolor: 'grey.900', borderRadius: 3, border: '1px solid', borderColor: 'grey.800', my: 2 }}>
+                <Box sx={{ py: 4, px: 2, textAlign: 'center', bgcolor: 'grey.900', borderRadius: 3, border: '1px solid', borderColor: 'grey.800', my: 2 }}>
                     <AccessTimeRoundedIcon sx={{ color: 'grey.300', fontSize: 34, mb: 1 }} />
                     <Typography sx={{ color: 'white', fontWeight: 900 }}>No hay horas disponibles</Typography>
                     <Typography sx={{ color: 'grey.400', mt: 0.75 }}>
-                      Selecciona otra fecha en el calendario para ver las franjas libres.
+                        Selecciona otra fecha en el calendario para ver las franjas libres.
                     </Typography>
-                  </Box>
+                </Box>
                 ) : (
-                <Grid container spacing={1}  sx={{opacity: isLoadingAvailability ? 0.45 : 1, transition: 'opacity 0.15s ease'}}>
+                <Grid container spacing={1} sx={{ opacity: isLoadingAvailability ? 0.45 : 1, transition: 'opacity 0.15s ease' }}>
                   {timeSlots.map((time) => {
                     const isSelected = selectedTime === time;
                     const isReserved = reservedSlots.includes(time);
@@ -554,7 +633,9 @@ function CourtDetailPage() {
                   })}
                 </Grid>
                 )}
-              </Box>
+                </motion.div>
+              </AnimatePresence>
+            </Box>
               <Button
                 fullWidth
                 size="large"

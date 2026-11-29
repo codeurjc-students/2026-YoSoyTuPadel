@@ -29,6 +29,11 @@ import { useAuth } from '../../auth/hooks/useAuth';
 import { authService, type AuthUser, type UserUpdateDetails } from '../../auth/services/authService';
 import { racketService, type RacketDTO } from '../../rackets/services/racketService';
 import LevelProgressionChart from '../components/LevelProgressionChart';
+import {
+    RevealBlock,
+    StaggerGroup,
+    StaggerItem,
+} from '../../core/components/MotionPrimitives';
 
 const cardSx = {
   borderRadius: 4,
@@ -307,6 +312,7 @@ function UserProfilePage() {
 
   return (
       <Box component="section" sx={{ maxWidth: 1024, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 4, sm: 6 } }}>
+      <RevealBlock>
         <Box sx={{ mb: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
           <Button
               startIcon={<ArrowBackRoundedIcon />}
@@ -353,8 +359,10 @@ function UserProfilePage() {
             Editar
           </Button>
         </Box>
-
+      </RevealBlock>
+      <StaggerGroup>
         <Stack spacing={3}>
+        <StaggerItem>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <Avatar
                 variant="rounded"
@@ -394,7 +402,8 @@ function UserProfilePage() {
               <input type="file" hidden accept="image/*" onChange={handleImageSelection} />
             </Button>
           </Box>
-
+        </StaggerItem>
+        <StaggerItem>
           <Card elevation={0} sx={cardSx}>
             <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
               <Typography sx={{ mb: 3, color: 'grey.900', fontSize: 12, fontWeight: 800, letterSpacing: '0.16em' }}>
@@ -424,10 +433,16 @@ function UserProfilePage() {
               </Grid>
             </CardContent>
           </Card>
+        </StaggerItem>
 
-          {isUser && <LevelProgressionChart userId={profile.id} />}
+          {isUser && (
+              <StaggerItem>
+                <LevelProgressionChart userId={profile.id} />
+              </StaggerItem>
+          )}
 
           {activeRacket && (
+              <StaggerItem>
               <Card elevation={0} sx={cardSx}>
                 <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
                   <Typography
@@ -519,10 +534,13 @@ function UserProfilePage() {
                   </Stack>
                 </CardContent>
               </Card>
+              </StaggerItem>
           )}
         </Stack>
+      </StaggerGroup>
 
         {!isAdmin && (
+            <RevealBlock delay={0.14}>
             <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
               <Button
                   startIcon={<DeleteOutlineRoundedIcon />}
@@ -542,6 +560,7 @@ function UserProfilePage() {
                 Eliminar Cuenta
               </Button>
             </Box>
+            </RevealBlock>
         )}
 
         <Dialog

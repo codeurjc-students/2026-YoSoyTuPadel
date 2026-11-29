@@ -18,6 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import { AccessTimeRounded as AccessTimeRoundedIcon } from '@mui/icons-material';
+import { AnimatePresence, motion, type Variants } from 'framer-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { coachService, type CoachDTO } from '../services/coachService';
@@ -26,6 +27,29 @@ const coachImage = '/images/coach-training.jpg';
 const timeSlots = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00'];
 const dateLabel = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' });
 const weekdayDateLabel = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: '2-digit', month: 'short' });
+
+const hoursSlideVariants: Variants = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    x: direction * 26,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    transition: {
+      duration: 0.22,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction * -26,
+    transition: {
+      duration: 0.16,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  }),
+};
 
 function getCoachLevelAudience(level: CoachDTO['skillLevel']): string {
   switch (level) {
@@ -87,6 +111,16 @@ function CoachDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()));
   const [selectedTime, setSelectedTime] = useState('');
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
+  const selectedDay = days.find((date) => formatDate(date) === selectedDate);
+
+  const handleSelectDate = (nextDate: string) => {
+    if (nextDate === selectedDate) return;
+    setSlideDirection(nextDate > selectedDate ? 1 : -1);
+    setSelectedDate(nextDate);
+    setSelectedTime('');
+  };
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSuccessDialogOpen, setIsSuccessDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -261,33 +295,57 @@ function CoachDetailPage() {
                     const label = index === 0 ? `Hoy, ${dateLabel.format(date)}` : weekdayDateLabel.format(date);
                     const selected = selectedDate === value;
                     return (
-                      <Button
-                        key={value}
-                        variant={selected ? 'contained' : 'outlined'}
-                        color={selected ? 'error' : 'inherit'}
-                        aria-pressed={selected}
-                        onClick={() => {
-                          setSelectedDate(value);
-                          setSelectedTime('');
-                        }}
-                        sx={{
-                          flex: '0 0 auto',
-                          px: 1.5,
-                          minHeight: 42,
-                          borderRadius: 2.5,
-                          whiteSpace: 'nowrap',
-                          textTransform: 'none',
-                          fontWeight: 700,
-                          color: selected ? 'white' : '#515866',
-                          borderColor: selected ? '#e60012' : '#d8dbe1',
-                          bgcolor: selected ? '#e60012' : '#f0f1f4',
-                          '&:hover': {
-                            bgcolor: selected ? '#c4000f' : '#e5e7eb',
-                            borderColor: selected ? '#c4000f' : '#c5c9d2',
-                          },
-                        }}                      >
-                        {label}
-                      </Button>
+                        <Button
+                            key={value}
+                            variant="outlined"
+                            color="inherit"
+                            aria-pressed={selected}
+                            onClick={(event) => {
+                              event.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+                              handleSelectDate(value);
+                            }}
+                            sx={{
+                              position: 'relative',
+                              overflow: 'hidden',
+                              flex: '0 0 auto',
+                              px: 1.5,
+                              minHeight: 42,
+                              borderRadius: 2.5,
+                              whiteSpace: 'nowrap',
+                              textTransform: 'none',
+                              fontWeight: 700,
+                              color: selected ? 'white' : '#515866',
+                              borderColor: selected ? '#e60012' : '#d8dbe1',
+                              bgcolor: '#f0f1f4',
+                              transition: 'color 200ms ease, border-color 200ms ease, background-color 200ms ease',
+                              '&:hover': {
+                                bgcolor: selected ? '#f0f1f4' : '#e5e7eb',
+                                borderColor: selected ? '#c4000f' : '#c5c9d2',
+                              },
+                              '&:hover .day-pill-bg': {
+                                bgcolor: '#c4000f',
+                              },
+                            }}
+                        >
+                          {selected && (
+                              <Box
+                                  component={motion.span}
+                                  className="day-pill-bg"
+                                  layoutId="coach-selected-day-pill"
+                                  transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                  sx={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    borderRadius: 'inherit',
+                                    bgcolor: '#e60012',
+                                    zIndex: 0,
+                                  }}
+                              />
+                          )}
+                          <Box component="span" sx={{ position: 'relative', zIndex: 1 }}>
+                            {label}
+                          </Box>
+                        </Button>
                     );
                   })}
                 </Box>
@@ -295,13 +353,32 @@ function CoachDetailPage() {
                 <Typography variant="overline" sx={{ display: 'block', mt: 2.5, color: '#16181d', fontWeight: 900, letterSpacing: '0.14em' }}>
                   Horas disponibles
                 </Typography>
+                {selectedDay && (
+                    <Box sx={{ overflow: 'hidden', mb: 1.25 }}>
+                      <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+                        <Typography
+                            component={motion.span}
+                            key={selectedDate}
+                            custom={slideDirection}
+                            variants={hoursSlideVariants}
+                            initial="enter"
+                            animate="center"
+                            exit="exit"
+                            variant="caption"
+                            sx={{ display: 'block', color: '#626875' }}
+                        >
+                          {weekdayDateLabel.format(selectedDay)}
+                        </Typography>
+                      </AnimatePresence>
+                    </Box>
+                )}
 
                 {availabilityError && (
-                  <Alert severity="error" sx={{ mt: 1, borderRadius: 3 }}>
-                    No se han podido consultar los horarios. Inténtalo de nuevo seleccionando otra fecha.
-                  </Alert>
+                    <Alert severity="error" sx={{ mt: 1, borderRadius: 3 }}>
+                      No se han podido consultar los horarios. Inténtalo de nuevo seleccionando otra fecha.
+                    </Alert>
                 )}
-                <Box sx={{ position: 'relative', mt: 1 }}>
+                <Box sx={{ position: 'relative', mt: 1, overflow: 'hidden' }}>
                   {isLoadingAvailability && (
                       <Box
                           role="status"
@@ -317,73 +394,84 @@ function CoachDetailPage() {
                         <CircularProgress size={24} color="error" />
                       </Box>
                   )}
-                  {!isLoadingAvailability && !availabilityError && availableSlots.length === 0 ? (
-                      <Box sx={{
-                        minHeight: 96,
-                        px: 2.5,
-                        py: 1.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 1.75,
-                        bgcolor: 'grey.900',
-                        borderRadius: 3,
-                        border: '1px solid',
-                        borderColor: 'grey.800',
-                      }}
-                      >
-                        <AccessTimeRoundedIcon sx={{ color: 'grey.300', fontSize: 28, flexShrink: 0 }} />
-                        <Box sx={{ textAlign: 'left' }}>
-                          <Typography variant="body2" sx={{ color: 'white', fontWeight: 900, lineHeight: 1.25 }}>
-                            No hay horas disponibles
-                          </Typography>
-                          <Typography variant="caption" sx={{ display: 'block', color: 'grey.400', mt: 0.35, lineHeight: 1.35 }}>
-                            Selecciona otra fecha en el calendario para ver las franjas libres.
-                          </Typography>
-                        </Box>
-                      </Box>
-                  ) : (
-                      <Grid
-                          container
-                          spacing={1}
-                          sx={{
-                            opacity: isLoadingAvailability ? 0.45 : 1,
-                            transition: 'opacity 0.15s ease',
+                  <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+                    <motion.div
+                        key={selectedDate}
+                        custom={slideDirection}
+                        variants={hoursSlideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                    >
+                      {!isLoadingAvailability && !availabilityError && availableSlots.length === 0 ? (
+                          <Box sx={{
+                            minHeight: 96,
+                            px: 2.5,
+                            py: 1.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 1.75,
+                            bgcolor: 'grey.900',
+                            borderRadius: 3,
+                            border: '1px solid',
+                            borderColor: 'grey.800',
                           }}
-                      >
-                        {timeSlots.map((time) => {
-                          const selected = selectedTime === time;
-                          const isPast = isPastTimeSlot(selectedDate, time);
-                          const isReserved = reservedSlots.includes(time);
-                          const isUnavailable = isPast || isReserved;
-                          return (
-                              <Grid key={time} size={{ xs: 4, sm: 4 }}>
-                                <Button
-                                    fullWidth
-                                    disabled={isUnavailable || isLoadingAvailability || availabilityError}
-                                    variant={selected ? 'contained' : 'outlined'}
-                                    color={selected ? 'error' : 'inherit'}
-                                    aria-pressed={selected}
-                                    aria-label={isReserved ? `${time}, reservada` : isPast ? `${time}, no disponible` : time}
-                                    onClick={() => setSelectedTime(time)}
-                                    sx={{
-                                      minHeight: 44,
-                                      borderRadius: 2.5,
-                                      color: isUnavailable ? '#858b96' : selected ? 'white' : '#23262d',
-                                      borderColor: selected ? '#e60012' : '#d8dbe1',
-                                      bgcolor: isUnavailable ? '#e5e7eb' : selected ? '#e60012' : '#f7f7f9',
-                                      fontWeight: 800,
-                                      '&:hover': { borderColor: '#e60012', bgcolor: selected ? '#c4000f' : '#fff1f2' },
-                                      '&.Mui-disabled': { color: '#858b96', borderColor: '#d8dbe1', bgcolor: '#e5e7eb' },
-                                    }}
-                                >
-                                  {time}
-                                </Button>
-                              </Grid>
-                          );
-                        })}
-                      </Grid>
-                  )}
+                          >
+                            <AccessTimeRoundedIcon sx={{ color: 'grey.300', fontSize: 28, flexShrink: 0 }} />
+                            <Box sx={{ textAlign: 'left' }}>
+                              <Typography variant="body2" sx={{ color: 'white', fontWeight: 900, lineHeight: 1.25 }}>
+                                No hay horas disponibles
+                              </Typography>
+                              <Typography variant="caption" sx={{ display: 'block', color: 'grey.400', mt: 0.35, lineHeight: 1.35 }}>
+                                Selecciona otra fecha en el calendario para ver las franjas libres.
+                              </Typography>
+                            </Box>
+                          </Box>
+                      ) : (
+                          <Grid
+                              container
+                              spacing={1}
+                              sx={{
+                                opacity: isLoadingAvailability ? 0.45 : 1,
+                                transition: 'opacity 0.15s ease',
+                              }}
+                          >
+                            {timeSlots.map((time) => {
+                              const selected = selectedTime === time;
+                              const isPast = isPastTimeSlot(selectedDate, time);
+                              const isReserved = reservedSlots.includes(time);
+                              const isUnavailable = isPast || isReserved;
+                              return (
+                                  <Grid key={time} size={{ xs: 4, sm: 4 }}>
+                                    <Button
+                                        fullWidth
+                                        disabled={isUnavailable || isLoadingAvailability || availabilityError}
+                                        variant={selected ? 'contained' : 'outlined'}
+                                        color={selected ? 'error' : 'inherit'}
+                                        aria-pressed={selected}
+                                        aria-label={isReserved ? `${time}, reservada` : isPast ? `${time}, no disponible` : time}
+                                        onClick={() => setSelectedTime(time)}
+                                        sx={{
+                                          minHeight: 44,
+                                          borderRadius: 2.5,
+                                          color: isUnavailable ? '#858b96' : selected ? 'white' : '#23262d',
+                                          borderColor: selected ? '#e60012' : '#d8dbe1',
+                                          bgcolor: isUnavailable ? '#e5e7eb' : selected ? '#e60012' : '#f7f7f9',
+                                          fontWeight: 800,
+                                          '&:hover': { borderColor: '#e60012', bgcolor: selected ? '#c4000f' : '#fff1f2' },
+                                          '&.Mui-disabled': { color: '#858b96', borderColor: '#d8dbe1', bgcolor: '#e5e7eb' },
+                                        }}
+                                    >
+                                      {time}
+                                    </Button>
+                                  </Grid>
+                              );
+                            })}
+                          </Grid>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
                 </Box>
                 <Button
                   fullWidth

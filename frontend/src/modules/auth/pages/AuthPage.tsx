@@ -24,6 +24,7 @@ import { useAuth } from '../hooks/useAuth';
 import PadelBallField from '../../core/components/PadelBallField';
 import { InitialLevelingDialog } from '../components/InitialLevelingDialog';
 import { authService } from '../services/authService';
+import { RevealBlock } from '../../core/components/MotionPrimitives';
 
 type AuthMode = 'login' | 'register';
 
@@ -156,6 +157,7 @@ function AuthPage() {
             color: 'common.white',
           }}
         >
+         <RevealBlock delay={0.1} yOffset={100}>
           <Box
             component={Link}
             to="/"
@@ -204,9 +206,11 @@ function AuthPage() {
           <Typography sx={{ mt: 3, maxWidth: 390, color: 'grey.300', lineHeight: 1.8, fontSize: 15 }}>
             Reserva pistas, encuentra a tu entrenador ideal y prepárate para disfrutar cada punto.
           </Typography>
+         </RevealBlock>
         </Grid>
 
         <Grid size={{ xs: 12, md: 7 }}>
+          <RevealBlock delay={0.1} yOffset={100} sx={{ height: '100%' }}>
           <Paper
             elevation={0}
             sx={{
@@ -429,6 +433,7 @@ function AuthPage() {
               </motion.div>
             </Box>
           </Paper>
+          </RevealBlock>
         </Grid>
       </Grid>
       <Dialog

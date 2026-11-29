@@ -18,8 +18,15 @@ import {
   Typography,
 } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
+import {
+    CardGridSkeleton,
+    RevealBlock,
+    getCardZoomState,
+    StaggerGroup,
+    StaggerItem,
+} from '../../core/components/MotionPrimitives';
 import { racketService, type RacketListDTO } from '../services/racketService';
 
 const PAGE_SIZE = 10;
@@ -67,6 +74,7 @@ function RacketImage({ racket }: Readonly<{ racket: RacketListDTO }>) {
 
 function RacketsPage() {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = user?.role.toUpperCase().replace(/^ROLE_/, '') === 'ADMIN';
   const [rackets, setRackets] = useState<RacketListDTO[]>([]);
   const [totalModels, setTotalModels] = useState(0);
@@ -75,6 +83,7 @@ function RacketsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [zoomingRacketId, setZoomingRacketId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmCreate, setConfirmCreate] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -180,7 +189,8 @@ function RacketsPage() {
 
   return (
       <Box component="section" sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 4, sm: 6 } }}>
-        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { sm: 'end' }, gap: 2, mb: 4 }}>
+          <RevealBlock>
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { sm: 'end' }, gap: 2, mb: 4 }}>
           <Box>
             <Button
                 component={Link}
@@ -224,11 +234,10 @@ function RacketsPage() {
               </Button>
           )}
         </Box>
+        </RevealBlock>
 
         {isLoading && (
-            <Box role="status" aria-label="Cargando palas" sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-              <CircularProgress color="error" />
-            </Box>
+            <CardGridSkeleton cards={6} height={325} ariaLabel="Cargando palas" />
         )}
 
         {error && (
@@ -254,22 +263,37 @@ function RacketsPage() {
         )}
 
         {rackets.length > 0 && (
+            <StaggerGroup>
             <Grid container spacing={2.5}>
-              {rackets.map((racket) => (
+              {rackets.map((racket) => {
+                const isZooming = zoomingRacketId === racket.id;
+                const isDimmed = zoomingRacketId !== null && !isZooming;
+                return (
                   <Grid key={racket.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+                  <StaggerItem sx={{ height: '100%' }}>
                     <Card
+                        data-zoom-card
                         elevation={0}
                         sx={{
+                          position: 'relative',
+                          zIndex: isZooming ? 2 : 1,
                           height: '100%',
                           overflow: 'hidden',
-                          border: '1px solid #e8e8eb',
+                          border: '1px solid',
+                          borderColor: isZooming ? '#e60012' : '#e8e8eb',
                           borderRadius: 4,
                           bgcolor: 'white',
-                          boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
-                          transition: 'transform 300ms ease, box-shadow 300ms ease',
+                          opacity: isDimmed ? 0.45 : 1,
+                          transform: isZooming ? 'scale(1.04)' : isDimmed ? 'scale(0.97)' : undefined,
+                          boxShadow: isZooming
+                              ? '0 24px 54px rgba(230, 0, 18, 0.36)'
+                              : '0 12px 32px rgba(17, 19, 24, 0.08)',
+                          transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, box-shadow 300ms ease, border-color 200ms ease',
                           '&:hover': {
-                            transform: 'translateY(-4px)',
-                            boxShadow: '0 16px 36px rgba(17, 19, 24, 0.14)',
+                              transform: isZooming ? 'scale(1.04)' : 'translateY(-4px)',
+                              boxShadow: isZooming
+                                  ? '0 24px 54px rgba(230, 0, 18, 0.36)'
+                                  : '0 16px 36px rgba(17, 19, 24, 0.14)',
                           },
                         }}
                     >
@@ -294,6 +318,11 @@ function RacketsPage() {
                               <Button
                                   component={Link}
                                   to={`/rackets/${racket.id}`}
+                                  onClick={(event) => {
+                                      event.preventDefault();
+                                      setZoomingRacketId(racket.id);
+                                      void navigate(`/rackets/${racket.id}`, { state: getCardZoomState(event) });
+                                  }}
                                   aria-label={`Ver detalles de ${racket.brand} ${racket.name}`}
                                   variant="contained"
                                   sx={{
@@ -336,9 +365,12 @@ function RacketsPage() {
                         </Box>
                       </CardContent>
                     </Card>
+                    </StaggerItem>
                   </Grid>
-              ))}
+                );
+              })}
             </Grid>
+            </StaggerGroup>
         )}
 
         {!isLoading && hasMore && (

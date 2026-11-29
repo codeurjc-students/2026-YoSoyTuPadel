@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Box, Button, Skeleton, Stack, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../../../service/api';
 import { racketService } from '../../rackets/services/racketService';
 import { useAuth } from '../../auth/hooks/useAuth';
+import { getCardZoomState } from '../../core/components/MotionPrimitives';
 
 const activities = [
   {
@@ -65,9 +66,11 @@ async function getTotalRacketStock(signal: AbortSignal): Promise<number> {
 
 function HomePage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = user?.role.toUpperCase().replace(/^ROLE_/, '') === 'ADMIN';
   const isCoach = user?.role.toUpperCase().replace(/^ROLE_/, '') === 'COACH';
   const [stats, setStats] = useState<HomeStats | null>(null);
+  const [zoomingActivityTo, setZoomingActivityTo] = useState<string | null>(null);
   const today = new Date();
   const formattedDate = new Intl.DateTimeFormat('es-ES', {
     day: 'numeric',
@@ -313,16 +316,29 @@ function HomePage() {
               </Stack>
 
               <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
-                {activities.filter((activity) => !isAdmin || activity.to !== '/coaches').map((activity, index) => (
+                {activities.filter((activity) => !isAdmin || activity.to !== '/coaches').map((activity, index) => {
+                    const isZooming = zoomingActivityTo === activity.to;
+                    const isDimmed = zoomingActivityTo !== null && !isZooming;
+                    return (
                     <Box
                         component={motion.article}
+                        data-zoom-card
                         key={activity.to}
                         initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, delay: index * 0.08 }}
-                        whileHover={{ y: -5 }}
+                        animate={{
+                            opacity: isDimmed ? 0.45 : 1,
+                            y: 0,
+                            scale: isZooming ? 1.04 : isDimmed ? 0.97 : 1,
+                        }}
+                        transition={{
+                            duration: zoomingActivityTo ? 0.28 : 0.35,
+                            delay: zoomingActivityTo ? 0 : index * 0.08,
+                            ease: [0.22, 1, 0.36, 1],
+                        }}
+                        whileHover={isZooming ? undefined : { y: -5 }}
                         sx={{
                           position: 'relative',
+                          zIndex: isZooming ? 2 : 1,
                           isolation: 'isolate',
                           display: 'flex',
                           minHeight: 320,
@@ -330,10 +346,15 @@ function HomePage() {
                           justifyContent: 'space-between',
                           overflow: 'hidden',
                           borderRadius: 4,
+                          border: '1px solid',
+                          borderColor: isZooming ? '#e60012' : 'rgba(255, 255, 255, 0.08)',
                           background: activity.visual,
                           p: { xs: 3, sm: 3.5 },
                           color: 'white',
-                          boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
+                          boxShadow: isZooming
+                              ? '0 24px 54px rgba(230, 0, 18, 0.36)'
+                              : '0 12px 32px rgba(17, 19, 24, 0.08)',
+                          transition: 'box-shadow 300ms ease, border-color 200ms ease',
                           '&:hover .card-bg-img': { transform: 'scale(1.05)' },
                           '&:hover .card-overlay': {
                             background: 'linear-gradient(to top, rgba(0, 0, 0, 0.95), rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.1))',
@@ -400,6 +421,11 @@ function HomePage() {
                         <Button
                             component={Link}
                             to={activity.to}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                setZoomingActivityTo(activity.to);
+                                void navigate(activity.to, { state: getCardZoomState(event) });
+                            }}
                             variant="contained"
                             sx={{
                               mt: 2.5,
@@ -425,7 +451,8 @@ function HomePage() {
                         </Button>
                       </Box>
                     </Box>
-                ))}
+                  );
+                })}
               </Box>
             </Box>
         )}
