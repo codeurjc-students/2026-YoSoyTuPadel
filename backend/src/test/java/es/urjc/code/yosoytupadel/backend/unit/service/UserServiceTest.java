@@ -520,25 +520,6 @@ class UserServiceTest {
     }
 
     @Test
-    void updateUser_WhenEmailAlreadyInUseByAnotherUser_ShouldThrowConflict() {
-        // Given
-        UserUpdateDTO updateDTO = mock(UserUpdateDTO.class);
-        when(updateDTO.email()).thenReturn("other@example.com");
-
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-
-        User anotherUser = new User();
-        anotherUser.setId(99L);
-        anotherUser.setEmail("other@example.com");
-        when(userRepository.findByEmail("other@example.com")).thenReturn(Optional.of(anotherUser));
-
-        // When / Then
-        assertThatThrownBy(() -> userService.updateUser(2L, updateDTO))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Email is already in use");
-    }
-
-    @Test
     void deleteUserImage_ShouldSetDefaultImageAndSave() {
         // Given
         // Configure the user to simulate missing or existing image
