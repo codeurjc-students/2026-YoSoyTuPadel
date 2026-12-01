@@ -2,6 +2,7 @@ package es.urjc.code.yosoytupadel.backend.system.e2e.api;
 
 import es.urjc.code.yosoytupadel.backend.BaseIntegrationTest;
 import es.urjc.code.yosoytupadel.backend.entities.*;
+import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.CourtRepository;
 import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
 import io.restassured.RestAssured;
@@ -27,6 +28,9 @@ class CourtServerSystemTest extends BaseIntegrationTest {
     private int port;
 
     @Autowired
+    private BookingRepository bookingRepository;
+
+    @Autowired
     private CourtRepository courtRepository;
 
     @Autowired
@@ -43,6 +47,7 @@ class CourtServerSystemTest extends BaseIntegrationTest {
         RestAssured.baseURI = "https://localhost";
         RestAssured.useRelaxedHTTPSValidation();
 
+        bookingRepository.deleteAll();
         courtRepository.deleteAll();
         userRepository.deleteAll();
 
