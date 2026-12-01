@@ -48,7 +48,7 @@ const successfulResponse: CourtPage = {
     { id: 2, name: 'Training court', isAvailable: false },
   ],
   number: 0,
-  size: 10,
+  size: 9,
   totalElements: 2,
   totalPages: 1,
   last: true,
@@ -192,13 +192,17 @@ describe('CourtListPage', () => {
   });
 
   it('loads more courts when clicking the pagination button', async () => {
-    getCourtsMock.mockResolvedValue({ ...successfulResponse, last: false, content: Array(10).fill(successfulResponse.content[0]) });
+    getCourtsMock.mockResolvedValue({
+      ...successfulResponse,
+      last: false,
+      content: Array(9).fill(successfulResponse.content[0]),
+    });
     renderCourtList();
 
     const loadMoreButton = await screen.findByRole('button', { name: /Más resultados/i });
     fireEvent.click(loadMoreButton);
 
-    expect(getCourtsMock).toHaveBeenCalledWith(1, 10);
+    expect(getCourtsMock).toHaveBeenCalledWith(1, 9);
   });
 
   it('renders static mini map only for courts with valid coordinates', async () => {

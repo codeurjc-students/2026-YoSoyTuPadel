@@ -43,7 +43,7 @@ describe('CoachListPage', () => {
       data: {
         content: [{ id: 1, name: 'Juan Pérez', skillLevel: 1, sessionPrice: 35 }],
         number: 0,
-        size: 10,
+        size: 9,
         totalElements: 14,
         totalPages: 2,
         last: false,
@@ -62,12 +62,12 @@ describe('CoachListPage', () => {
     expect(screen.queryByText('Precio por sesión')).not.toBeInTheDocument();
     expect(screen.queryByText('€35/sesión')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Entrenamiento de pádel con Juan Pérez' })).toHaveAttribute(
-      'src',
-      '/api/v1/users/coaches/1/image',
+        'src',
+        '/api/v1/users/coaches/1/image',
     );
     expect(screen.getByRole('link', { name: 'Inicia sesión para reservar' })).toHaveAttribute('href', '/login');
     expect(api.get).toHaveBeenCalledWith('/api/v1/users/coaches', {
-      params: { page: 0, size: 10 },
+      params: { page: 0, size: 9 },
       signal: expect.any(AbortSignal),
     });
   });
@@ -84,15 +84,15 @@ describe('CoachListPage', () => {
       if (page === 0) {
         return Promise.resolve({
           data: {
-            content: Array.from({ length: 10 }, (_, index) => ({
+            content: Array.from({ length: 9 }, (_, index) => ({
               id: index + 1,
               name: `Coach ${index + 1}`,
               skillLevel: (index % 3) + 1,
               sessionPrice: 30,
             })),
             number: 0,
-            size: 10,
-            totalElements: 11,
+            size: 9,
+            totalElements: 10,
             totalPages: 2,
             last: false,
           },
@@ -101,10 +101,10 @@ describe('CoachListPage', () => {
 
       return Promise.resolve({
         data: {
-          content: [{ id: 11, name: 'Coach 11', skillLevel: 2, sessionPrice: 35 }],
+          content: [{ id: 10, name: 'Coach 10', skillLevel: 2, sessionPrice: 35 }],
           number: 1,
-          size: 10,
-          totalElements: 11,
+          size: 9,
+          totalElements: 10,
           totalPages: 2,
           last: true,
         },
@@ -112,10 +112,10 @@ describe('CoachListPage', () => {
     });
 
     renderList();
-    expect(await screen.findByRole('heading', { name: 'Coach 10' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Coach 9' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Más resultados' }));
 
-    expect(await screen.findByRole('heading', { name: 'Coach 11' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Coach 10' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Más resultados' })).not.toBeInTheDocument();
   });
 });

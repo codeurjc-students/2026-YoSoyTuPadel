@@ -15,6 +15,15 @@ export interface AuthUser {
   sessionPrice?: number | null;
 }
 
+export interface UserPage {
+  content: AuthUser[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+}
+
 export interface RacketHistoryEntry {
   id: number;
   brand: string;
@@ -42,6 +51,7 @@ export interface UserUpdateDetails {
   email: string;
   password?: string;
   sessionPrice?: number | null;
+  skillLevel?: number | null;
 }
 
 export type UpdatedUserDetails = UserUpdateDetails;
@@ -55,10 +65,10 @@ interface AuthResponse {
 const USER_STORAGE_KEY = 'yosoytupadel.auth-user';
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
-    'Email is already in use': 'El correo electrónico ya está en uso.',
-    'Nickname is already in use': 'El nombre de usuario ya está en uso.',
-    'Initial leveling questionnaire requires exactly 5 answers': 'El cuestionario inicial requiere exactamente 5 respuestas.',
-    'Each leveling answer must be between 0 and 4': 'Cada respuesta del cuestionario debe estar entre 0 y 4.',
+  'Email is already in use': 'El correo electrónico ya está en uso.',
+  'Nickname is already in use': 'El nombre de usuario ya está en uso.',
+  'Initial leveling questionnaire requires exactly 5 answers': 'El cuestionario inicial requiere exactamente 5 respuestas.',
+  'Each leveling answer must be between 0 and 4': 'Cada respuesta del cuestionario debe estar entre 0 y 4.',
 };
 
 function assertAuthSuccess(response: AuthResponse) {
@@ -74,27 +84,27 @@ function isAuthUser(value: unknown): value is AuthUser {
 
   const candidate = value as Record<string, unknown>;
   return typeof candidate.id === 'number'
-    && (typeof candidate.name === 'string' || candidate.name === null)
-    && (typeof candidate.nickname === 'string' || candidate.nickname === null)
-    && typeof candidate.email === 'string'
-    && typeof candidate.role === 'string'
-    && (candidate.racketId === undefined || typeof candidate.racketId === 'number' || candidate.racketId === null)
-    && (candidate.racketUsages === undefined || typeof candidate.racketUsages === 'number')
-    && (candidate.sessionPrice === undefined || typeof candidate.sessionPrice === 'number' || candidate.sessionPrice === null)
-    && (candidate.skillLevel === undefined || typeof candidate.skillLevel === 'number' || candidate.skillLevel === null)
-    && (candidate.racketHistory === undefined || (
-      Array.isArray(candidate.racketHistory)
-      && candidate.racketHistory.every((entry: unknown) => {
-        if (typeof entry !== 'object' || entry === null) return false;
-        const racket = entry as Record<string, unknown>;
-        return typeof racket.id === 'number'
-          && typeof racket.brand === 'string'
-          && typeof racket.name === 'string'
-          && (typeof racket.description === 'string' || racket.description === null)
-          && typeof racket.pricePerDay === 'number'
-          && (typeof racket.stock === 'number' || racket.stock === null);
-      })
-    ));
+      && (typeof candidate.name === 'string' || candidate.name === null)
+      && (typeof candidate.nickname === 'string' || candidate.nickname === null)
+      && typeof candidate.email === 'string'
+      && typeof candidate.role === 'string'
+      && (candidate.racketId === undefined || typeof candidate.racketId === 'number' || candidate.racketId === null)
+      && (candidate.racketUsages === undefined || typeof candidate.racketUsages === 'number')
+      && (candidate.sessionPrice === undefined || typeof candidate.sessionPrice === 'number' || candidate.sessionPrice === null)
+      && (candidate.skillLevel === undefined || typeof candidate.skillLevel === 'number' || candidate.skillLevel === null)
+      && (candidate.racketHistory === undefined || (
+          Array.isArray(candidate.racketHistory)
+          && candidate.racketHistory.every((entry: unknown) => {
+            if (typeof entry !== 'object' || entry === null) return false;
+            const racket = entry as Record<string, unknown>;
+            return typeof racket.id === 'number'
+                && typeof racket.brand === 'string'
+                && typeof racket.name === 'string'
+                && (typeof racket.description === 'string' || racket.description === null)
+                && typeof racket.pricePerDay === 'number'
+                && (typeof racket.stock === 'number' || racket.stock === null);
+          })
+      ));
 }
 
 export const authService = {
@@ -120,17 +130,35 @@ export const authService = {
     });
   },
 
-    async checkAvailability(email: string, nickname: string): Promise<void> {
-        await api.get('/api/v1/users/availability', {
-            params: {
-                email: email.trim(),
-                nickname: nickname.trim(),
-            },
-        });
-    },
+  async checkAvailability(email: string, nickname: string): Promise<void> {
+    await api.get('/api/v1/users/availability', {
+      params: {
+        email: email.trim(),
+        nickname: nickname.trim(),
+      },
+    });
+  },
 
   async getCurrentUser(): Promise<AuthUser> {
     const { data } = await api.get<AuthUser>('/api/v1/users/me');
+    return data;
+  },
+
+  async getUsersPage(
+      page = 0,
+      size = 10,
+      role?: 'USER' | 'COACH' | 'ADMIN',
+      signal?: AbortSignal,
+  ): Promise<UserPage> {
+    const { data } = await api.get<UserPage>('/api/v1/users', {
+      params: { page, size, ...(role ? { role } : {}) },
+      signal,
+    });
+    return data;
+  },
+
+  async getUserById(id: number, signal?: AbortSignal): Promise<AuthUser> {
+    const { data } = await api.get<AuthUser>(`/api/v1/users/${id}`, { signal });
     return data;
   },
 
@@ -192,11 +220,11 @@ export const authService = {
       return 'El correo o la contraseña son incorrectos.';
     }
     if (axios.isAxiosError<{ message?: string; error?: string }>(error)) {
-        const rawMessage = error.response?.data?.message?? error.response?.data?.error;
-        if (rawMessage) {
-            return AUTH_ERROR_MESSAGES[rawMessage] ?? rawMessage;
-        }
-        return 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      const rawMessage = error.response?.data?.message ?? error.response?.data?.error;
+      if (rawMessage) {
+        return AUTH_ERROR_MESSAGES[rawMessage] ?? rawMessage;
+      }
+      return 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
     }
     return error instanceof Error ? error.message : 'Se ha producido un error inesperado.';
   },

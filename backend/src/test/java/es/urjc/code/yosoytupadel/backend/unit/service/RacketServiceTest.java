@@ -22,7 +22,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -47,7 +46,6 @@ class RacketServiceTest {
     private Racket racket1;
     private Racket racket2;
     private RacketDTO racketDTO1;
-    private RacketDTO racketDTO2;
 
     private PreRacketDTO preRacketDTO1;
     private PreRacketDTO preRacketDTO2;
@@ -61,42 +59,28 @@ class RacketServiceTest {
         racket2.setId(2L);
 
         racketDTO1 = new RacketDTO(1L, "Babolat", "Pure Aero", "Buen control", 15.5, 3);
-        racketDTO2 = new RacketDTO(2L, "Wilson", "Blade", "Mucha potencia de golpeo", 15.0, 3);
 
         preRacketDTO1 = new PreRacketDTO(1L, "Babolat", "Pure Aero", 3);
         preRacketDTO2 = new PreRacketDTO(2L, "Wilson", "Blade", 3);
     }
 
     @Test
-    void getAllRackets() {
-
-        List<Racket> rackets = Arrays.asList(racket1, racket2);
-        List<PreRacketDTO> preRacketDTOs = Arrays.asList(preRacketDTO1, preRacketDTO2);
-
-        when(racketRepository.findAll()).thenReturn(rackets);
-        when(mapper.toPreDTOs(rackets)).thenReturn(preRacketDTOs);
-
-        Collection<PreRacketDTO> result = racketService.getAllRackets();
-
-        assertThat(result).hasSize(2);
-        assertThat(result).containsExactly(preRacketDTO1, preRacketDTO2);
-        verify(racketRepository, times(1)).findAll();
-    }
-
-    @Test
     void getRackets_ShouldReturnRequestedPageMappedToPreRacketDtos() {
-        var pageable = PageRequest.of(1, 10);
+        var pageable = PageRequest.of(0, 10);
+        List<Racket> rackets = Arrays.asList(racket1, racket2);
         when(racketRepository.findAll(pageable))
-                .thenReturn(new PageImpl<>(List.of(racket2), pageable, 11));
+                .thenReturn(new PageImpl<>(rackets, pageable, rackets.size()));
+        when(mapper.toPreDTO(racket1)).thenReturn(preRacketDTO1);
         when(mapper.toPreDTO(racket2)).thenReturn(preRacketDTO2);
 
         var result = racketService.getRackets(pageable);
 
-        assertThat(result.getContent()).containsExactly(preRacketDTO2);
-        assertThat(result.getNumber()).isEqualTo(1);
+        assertThat(result.getContent()).containsExactly(preRacketDTO1, preRacketDTO2);
+        assertThat(result.getTotalElements()).isEqualTo(2);
         assertThat(result.getSize()).isEqualTo(10);
         assertThat(result.isLast()).isTrue();
         verify(racketRepository).findAll(pageable);
+        verify(mapper).toPreDTO(racket1);
         verify(mapper).toPreDTO(racket2);
     }
 
@@ -108,7 +92,7 @@ class RacketServiceTest {
         Optional<RacketDTO> result = racketService.getRacketById(1L);
 
         assertThat(result).isPresent();
-        assertThat(result.get()).isEqualTo(racketDTO1);
+        assertThat(result).contains(racketDTO1);
         verify(racketRepository, times(1)).findById(1L);
     }
 
@@ -189,7 +173,7 @@ class RacketServiceTest {
     }
 
     @Test
-    void getRacketImage_WhenImageIsMissing_ShouldThrowNoSuchElementException() throws SQLException {
+    void getRacketImage_WhenImageIsMissing_ShouldThrowNoSuchElementException() {
         // Given
         racket1.setImage(null);
         when(racketRepository.findById(1L)).thenReturn(Optional.of(racket1));
@@ -224,7 +208,7 @@ class RacketServiceTest {
     }
 
     @Test
-    void deleteRacketImage_WhenImageIsMissing_ShouldThrowNoSuchElementException() throws Exception {
+    void deleteRacketImage_WhenImageIsMissing_ShouldThrowNoSuchElementException() {
         // Given
         racket1.setImage(null);
         when(racketRepository.findById(1L)).thenReturn(Optional.of(racket1));

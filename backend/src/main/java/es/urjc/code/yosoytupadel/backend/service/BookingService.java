@@ -2,7 +2,6 @@ package es.urjc.code.yosoytupadel.backend.service;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.ArrayList;
@@ -17,6 +16,8 @@ import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.CourtRepository;
 import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -42,23 +43,22 @@ public class BookingService {
     @Autowired
     private UserRepository userRepository;
 
-    public Collection<BookingDTO> getAllBookings() {
-        return mapper.toDTOs(bookingRepository.findAll());
+    public Page<BookingDTO> getAllBookings(Pageable pageable) {
+        return bookingRepository.findAll(pageable).map(mapper::toDTO);
     }
 
-    public Collection<BookingDTO> getAllBookingsByUserId(Long userId) {
-        return mapper.toDTOs(bookingRepository.findByUserId(userId));
+    public Page<BookingDTO> getAllBookingsByUserId(Long userId, Pageable pageable) {
+        return bookingRepository.findByUserId(userId, pageable).map(mapper::toDTO);
     }
 
-    public Collection<CoachBookingDTO> getBookingsForCoach(Long coachId) {
-        return bookingRepository.findByCoachId(coachId).stream()
-                .map(booking -> new CoachBookingDTO(
-                        mapper.toDTO(booking),
-                        userService.getUserById(booking.getUser().getId())
-                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Client not found"))
-                ))
-                .toList();
+    public Page<BookingDTO> getMatchBookingsByUserId(Long userId, Pageable pageable) {
+        return bookingRepository.findByUserIdAndType(userId, BookingType.MATCH, pageable).map(mapper::toDTO);
     }
+
+    public Page<BookingDTO> getTrainingBookingsByUserId(Long userId, Pageable pageable) {
+        return bookingRepository.findByUserIdAndType(userId, BookingType.TRAINING, pageable).map(mapper::toDTO);
+    }
+
 
     public boolean isCoachForBooking(long bookingId) {
         return userService.getAuthenticatedUserDto()
@@ -242,13 +242,6 @@ public class BookingService {
         return mapper.toDTO(booking);
     }
 
-    public Collection<BookingDTO> getMatchBookingsByUserId(Long userId) {
-        return mapper.toDTOs(bookingRepository.findByUserIdAndType(userId, BookingType.MATCH));
-    }
-
-    public Collection<BookingDTO> getTrainingBookingsByUserId(Long userId) {
-        return mapper.toDTOs(bookingRepository.findByUserIdAndType(userId, BookingType.TRAINING));
-    }
 
     @Transactional(readOnly = true)
     public List<UserProgressionDTO> getUserProgression(Long userId) {
@@ -340,6 +333,26 @@ public class BookingService {
 
         return new CoachBookingDTO(mapper.toDTO(savedBooking), studentDTO);
     }
+
+    public Page<CoachBookingDTO> getBookingsForCoach(Long coachId, String section, Pageable pageable) {
+        LocalDate today = LocalDate.now();
+        Page<Booking> bookingsPage;
+
+        if ("pending".equalsIgnoreCase(section)) {
+            bookingsPage = bookingRepository.findPendingCoachBookings(coachId, today, pageable);
+        } else if ("completed".equalsIgnoreCase(section)) {
+            bookingsPage = bookingRepository.findCompletedCoachBookings(coachId, today, pageable);
+        } else {
+            bookingsPage = bookingRepository.findByCoachId(coachId, pageable);
+        }
+
+        return bookingsPage.map(booking -> new CoachBookingDTO(
+                mapper.toDTO(booking),
+                userService.getUserById(booking.getUser().getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Client not found"))
+        ));
+    }
+
 
     /**
      * Automatically complete finished bookings.

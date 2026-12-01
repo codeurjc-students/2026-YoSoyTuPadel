@@ -42,7 +42,7 @@ public class RacketController {
     })
     @ResponseStatus(HttpStatus.OK)
     @GetMapping("")
-    public Page<PreRacketDTO> getAllRackets(@PageableDefault(size = 10) Pageable pageable) {
+    public Page<PreRacketDTO> getAllRackets(@PageableDefault(size = 9) Pageable pageable) {
         return racketService.getRackets(pageable);
     }
 

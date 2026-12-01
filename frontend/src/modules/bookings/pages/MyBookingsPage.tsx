@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
     Box,
@@ -40,7 +40,17 @@ import {
 } from '../../core/components/MotionPrimitives';
 
 type BookingTab = 'all' | BookingItemType;
+
+interface TabCacheEntry {
+    bookings: BookingItem[];
+    page: number;
+    hasMore: boolean;
+}
+
 const ITEMS_PER_PAGE = 10;
+const FETCH_PAGE_SIZE = 16;
+const SKELETON_DELAY_MS = 300;
+const SKELETON_MIN_DURATION_MS = 380;
 
 const tabs: { value: BookingTab; label: string }[] = [
     { value: 'all', label: 'Todas' },
@@ -88,6 +98,25 @@ const typeColors: Record<BookingItemType, 'success' | 'info' | 'warning'> = {
     racket: 'warning',
 };
 
+function resolveInitialTab(tabParam: string | null): BookingTab {
+    if (tabParam === 'material') return 'racket';
+    if (tabs.some((tab) => tab.value === tabParam)) return tabParam as BookingTab;
+    return 'all';
+}
+
+function getApiTypeForTab(tab: BookingTab): 'MATCH' | 'TRAINING' | undefined {
+    if (tab === 'court') return 'MATCH';
+    if (tab === 'coach') return 'TRAINING';
+    return undefined;
+}
+
+function getBookingStatusLabel(booking: BookingItem, hasPassed: boolean): string | null {
+    if (booking.type === 'racket' && booking.status === 'RETURNED') return 'Devuelta';
+    if (booking.status === 'CANCELLED') return 'Cancelada';
+    if (booking.status === 'COMPLETED' || (hasPassed && booking.status !== 'CANCELLED')) return 'Completada';
+    return null;
+}
+
 function formatDate(value: string): string {
     const [year, month, day] = value.split('-').map(Number);
     return new Intl.DateTimeFormat('es-ES', {
@@ -106,6 +135,44 @@ function hasBookingPassed(booking: BookingItem): boolean {
         String(today.getDate()).padStart(2, '0'),
     ].join('-');
     return booking.date < todayValue;
+}
+
+function isPendingUserBooking(booking: BookingItem): boolean {
+    return (booking.status === 'PENDING' && !hasBookingPassed(booking)) || booking.status === 'ACTIVE';
+}
+
+async function fetchUserBookingsUntilTargets(
+    userId: number,
+    apiType: 'MATCH' | 'TRAINING' | undefined,
+    initialBookings: BookingItem[],
+    startPage: number,
+    initialHasMore: boolean,
+    targetPending: number,
+    targetHistory: number,
+    signal?: AbortSignal,
+): Promise<TabCacheEntry> {
+    let accumulated = initialBookings;
+    let currentPage = startPage;
+    let hasMore = initialHasMore;
+
+    while (hasMore) {
+        const pendingCount = accumulated.filter(isPendingUserBooking).length;
+        const historyCount = accumulated.length - pendingCount;
+        if (pendingCount >= targetPending && historyCount >= targetHistory) {
+            break;
+        }
+        const nextResult = await bookingService.getUserBookingsPage(
+            userId,
+            { page: currentPage + 1, size: FETCH_PAGE_SIZE, type: apiType },
+            signal,
+        );
+        const existingIds = new Set(accumulated.map((item) => item.id));
+        accumulated = [...accumulated, ...nextResult.content.filter((item) => !existingIds.has(item.id))];
+        currentPage = nextResult.number;
+        hasMore = !nextResult.last;
+    }
+
+    return { bookings: accumulated, page: currentPage, hasMore };
 }
 
 function EmptyState({ tab }: { tab: BookingTab }) {
@@ -195,22 +262,41 @@ function MyBookingsPage() {
     const userId = user?.id;
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [bookings, setBookings] = useState<BookingItem[]>([]);
+    const [tabData, setTabData] = useState<Partial<Record<BookingTab, TabCacheEntry>>>({});
+    const [materialItems, setMaterialItems] = useState<BookingItem[]>([]);
+    const [isLoadingMorePending, setIsLoadingMorePending] = useState(false);
+    const [isLoadingMoreHistory, setIsLoadingMoreHistory] = useState(false);
     const [pendingLimit, setPendingLimit] = useState(ITEMS_PER_PAGE);
     const [historyLimit, setHistoryLimit] = useState(ITEMS_PER_PAGE);
-    const tabParam = searchParams.get('tab');
-    const initialTab: BookingTab = tabParam === 'material' ? 'racket'
-        : tabs.some((tab) => tab.value === tabParam) ? tabParam as BookingTab : 'all';
-    const [tabValue, setTabValue] = useState<BookingTab>(initialTab);
-    const [tabDirection, setTabDirection] = useState(1);
-    const [mapsReady, setMapsReady] = useState(true);
+    const [tabState, setTabState] = useState<{
+        value: BookingTab;
+        direction: number;
+        hasSwitched: boolean;
+    }>(() => ({
+        value: resolveInitialTab(searchParams.get('tab')),
+        direction: 1,
+        hasSwitched: false,
+    }));
+    const [mapsReady, setMapsReady] = useState(() => import.meta.env.MODE === 'test');
     const [isLoading, setIsLoading] = useState(true);
+    const [showSkeleton, setShowSkeleton] = useState(() => import.meta.env.MODE === 'test');
     const [error, setError] = useState<string | null>(null);
     const [reloadCount, setReloadCount] = useState(0);
     const [itemToActOn, setItemToActOn] = useState<BookingItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [cancelError, setCancelError] = useState<string | null>(null);
     const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+    const { value: tabValue, direction: tabDirection, hasSwitched } = tabState;
+
+    const tabDataRef = useRef(tabData);
+    tabDataRef.current = tabData;
+    const initialLoadTabRef = useRef<BookingTab>(tabValue);
+    const skeletonShownAtRef = useRef<number | null>(null);
+
+    const currentTabEntry = tabData[tabValue];
+    const hasMoreBookings = currentTabEntry?.hasMore ?? false;
+    const isContentReady = !isLoading && !showSkeleton;
 
     useEffect(() => {
         if (!isAuthLoading && !isAuthenticated) {
@@ -219,39 +305,181 @@ function MyBookingsPage() {
     }, [isAuthLoading, isAuthenticated, navigate]);
 
     useEffect(() => {
+        if (import.meta.env.MODE === 'test') {
+            setShowSkeleton(isLoading);
+            return;
+        }
+
+        if (isLoading) {
+            const delayTimer = window.setTimeout(() => {
+                skeletonShownAtRef.current = performance.now();
+                setShowSkeleton(true);
+            }, SKELETON_DELAY_MS);
+            return () => window.clearTimeout(delayTimer);
+        }
+
+        if (skeletonShownAtRef.current === null) {
+            setShowSkeleton(false);
+            return;
+        }
+
+        const elapsed = performance.now() - skeletonShownAtRef.current;
+        const remaining = Math.max(0, SKELETON_MIN_DURATION_MS - elapsed);
+
+        if (remaining === 0) {
+            skeletonShownAtRef.current = null;
+            setShowSkeleton(false);
+            return;
+        }
+
+        const holdTimer = window.setTimeout(() => {
+            skeletonShownAtRef.current = null;
+            setShowSkeleton(false);
+        }, remaining);
+
+        return () => window.clearTimeout(holdTimer);
+    }, [isLoading]);
+
+    useEffect(() => {
+        if (!isContentReady || mapsReady) return;
+        const timer = window.setTimeout(() => setMapsReady(true), 280);
+        return () => window.clearTimeout(timer);
+    }, [isContentReady, mapsReady]);
+
+    useEffect(() => {
         if (!isAuthenticated || userId === undefined) return;
         const controller = new AbortController();
-        void bookingService.getUserBookings(userId, controller.signal)
-            .then(setBookings)
-            .catch(() => {
+        const startTab = initialLoadTabRef.current;
+        const apiType = getApiTypeForTab(startTab);
+
+        const materialPromise = bookingService.getUserMaterial(controller.signal)
+            .then((materialResult) => {
                 if (!controller.signal.aborted) {
-                    setError('No se han podido cargar tus reservas. Inténtalo de nuevo.');
+                    setMaterialItems(materialResult);
                 }
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setIsLoading(false);
             });
+
+        if (startTab === 'racket') {
+            void materialPromise
+                .then(() => {
+                    if (!controller.signal.aborted) {
+                        setTabData({ racket: { bookings: [], page: 0, hasMore: false } });
+                    }
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setError('No se han podido cargar tus reservas. Inténtalo de nuevo.');
+                    }
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) {
+                        setIsLoading(false);
+                    }
+                });
+        } else {
+            void materialPromise.catch(() => {
+                // El material se reintentará al cambiar a la pestaña Material si falla en segundo plano
+            });
+
+            void bookingService.getUserBookingsPage(
+                userId,
+                { page: 0, size: FETCH_PAGE_SIZE, type: apiType },
+                controller.signal,
+            )
+                .then((firstResult) => {
+                    if (controller.signal.aborted) return;
+                    setTabData({
+                        [startTab]: {
+                            bookings: firstResult.content,
+                            page: firstResult.number,
+                            hasMore: !firstResult.last,
+                        },
+                    });
+                })
+                .catch(() => {
+                    if (!controller.signal.aborted) {
+                        setError('No se han podido cargar tus reservas. Inténtalo de nuevo.');
+                    }
+                })
+                .finally(() => {
+                    if (!controller.signal.aborted) {
+                        setIsLoading(false);
+                    }
+                });
+        }
+
         return () => controller.abort();
     }, [isAuthenticated, reloadCount, userId]);
 
     useEffect(() => {
-        if (mapsReady) return;
-        const timer = window.setTimeout(() => setMapsReady(true), 220);
-        return () => window.clearTimeout(timer);
-    }, [mapsReady]);
+        if (!isContentReady || !isAuthenticated || userId === undefined) return;
+        const controller = new AbortController();
+
+        const timer = window.setTimeout(() => {
+            const tabsToPrefetch = (['all', 'court', 'coach'] as const).filter(
+                (tab) => tabDataRef.current[tab] === undefined,
+            );
+            if (tabsToPrefetch.length === 0) return;
+
+            void Promise.all(
+                tabsToPrefetch.map(async (tab) => {
+                    const apiType = getApiTypeForTab(tab);
+                    const result = await bookingService.getUserBookingsPage(
+                        userId,
+                        { page: 0, size: FETCH_PAGE_SIZE, type: apiType },
+                        controller.signal,
+                    );
+                    return [
+                        tab,
+                        {
+                            bookings: result.content,
+                            page: result.number,
+                            hasMore: !result.last,
+                        },
+                    ] as const;
+                }),
+            )
+                .then((entries) => {
+                    if (controller.signal.aborted) return;
+                    setTabData((current) => {
+                        const next = { ...current };
+                        for (const [tab, filledEntry] of entries) {
+                            if (next[tab] === undefined) {
+                                next[tab] = filledEntry;
+                            }
+                        }
+                        return next;
+                    });
+                })
+                .catch(() => {
+                    // La precarga en segundo plano no debe interrumpir la vista actual
+                });
+        }, 1200);
+
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [isAuthenticated, isContentReady, reloadCount, userId]);
 
     const filteredBookings = useMemo(
         () => {
+            const currentBookings = currentTabEntry?.bookings ?? [];
             if (tabValue === 'all') {
-                return bookings.filter((booking) => !(booking.type === 'racket' && booking.status === 'RETURNED'));
+                const activeMaterial = materialItems.filter((item) => item.status !== 'RETURNED');
+                return [...currentBookings, ...activeMaterial];
             }
-            return bookings.filter((booking) => booking.type === tabValue);
+            if (tabValue === 'racket') {
+                return materialItems;
+            }
+            return currentBookings;
         },
-        [bookings, tabValue],
+        [currentTabEntry?.bookings, materialItems, tabValue],
     );
+
     const pendingBookings = useMemo(
         () => filteredBookings
-            .filter((booking) => (booking.status === 'PENDING' && !hasBookingPassed(booking)) || booking.status === 'ACTIVE')
+            .filter(isPendingUserBooking)
             .sort((a, b) => {
                 if (a.date === null) return b.date === null ? 0 : 1;
                 if (b.date === null) return -1;
@@ -261,12 +489,10 @@ function MyBookingsPage() {
             }),
         [filteredBookings],
     );
+
     const finishedBookings = useMemo(
         () => filteredBookings
-            .filter((booking) => (
-                (booking.status !== 'PENDING' && booking.status !== 'ACTIVE')
-                || (booking.status === 'PENDING' && hasBookingPassed(booking))
-            ))
+            .filter((booking) => !isPendingUserBooking(booking))
             .sort((a, b) => {
                 if (a.date === null) return b.date === null ? 0 : 1;
                 if (b.date === null) return -1;
@@ -276,6 +502,7 @@ function MyBookingsPage() {
             }),
         [filteredBookings],
     );
+
     const uniqueMaterialHistory = useMemo(() => {
         const materialHistory = finishedBookings.filter(
             (booking) => booking.type === 'racket' && booking.status === 'RETURNED',
@@ -284,24 +511,68 @@ function MyBookingsPage() {
             (booking, index, history) => index === history.findIndex((item) => item.title === booking.title),
         );
     }, [finishedBookings]);
+
     const finishedNonMaterialBookings = useMemo(
         () => finishedBookings.filter((booking) => booking.type !== 'racket' || booking.status !== 'RETURNED'),
         [finishedBookings],
     );
+
     const filteredPendingBookings = pendingBookings;
     const filteredHistoryBookings = tabValue === 'racket' ? uniqueMaterialHistory : finishedNonMaterialBookings;
 
-    const handleTabChange = (value: BookingTab) => {
-        const previousIndex = tabs.findIndex((tab) => tab.value === tabValue);
-        const nextIndex = tabs.findIndex((tab) => tab.value === value);
-        if (previousIndex !== -1 && nextIndex !== -1 && previousIndex !== nextIndex) {
-            setTabDirection(nextIndex > previousIndex ? 1 : -1);
-            setMapsReady(false);
+    const loadMoreBookings = async (target: 'pending' | 'history') => {
+        const nextPendingLimit = target === 'pending' ? pendingLimit + ITEMS_PER_PAGE : pendingLimit;
+        const nextHistoryLimit = target === 'history' ? historyLimit + ITEMS_PER_PAGE : historyLimit;
+
+        if (target === 'pending') {
+            setPendingLimit(nextPendingLimit);
+        } else {
+            setHistoryLimit(nextHistoryLimit);
         }
 
-        setTabValue(value);
+        const alreadyEnoughInMemory = target === 'pending'
+            ? filteredPendingBookings.length >= nextPendingLimit
+            : filteredHistoryBookings.length >= nextHistoryLimit;
+
+        if (alreadyEnoughInMemory || !hasMoreBookings || userId === undefined || tabValue === 'racket') {
+            return;
+        }
+
+        const setLoadingTarget = target === 'pending' ? setIsLoadingMorePending : setIsLoadingMoreHistory;
+        setLoadingTarget(true);
+        try {
+            const filledEntry = await fetchUserBookingsUntilTargets(
+                userId,
+                getApiTypeForTab(tabValue),
+                currentTabEntry?.bookings ?? [],
+                currentTabEntry?.page ?? 0,
+                hasMoreBookings,
+                nextPendingLimit,
+                nextHistoryLimit,
+            );
+            setTabData((current) => ({
+                ...current,
+                [tabValue]: filledEntry,
+            }));
+        } catch {
+            setError('No se han podido cargar más reservas. Inténtalo de nuevo.');
+        } finally {
+            setLoadingTarget(false);
+        }
+    };
+
+    const applyTabSwitch = (value: BookingTab) => {
+        const previousIndex = tabs.findIndex((tab) => tab.value === tabValue);
+        const nextIndex = tabs.findIndex((tab) => tab.value === value);
+        const direction = previousIndex !== -1 && nextIndex !== -1 && previousIndex !== nextIndex
+            ? (nextIndex > previousIndex ? 1 : -1)
+            : tabDirection;
+
+        setMapsReady(import.meta.env.MODE === 'test');
+        setTabState({ value, direction, hasSwitched: true });
         setPendingLimit(ITEMS_PER_PAGE);
         setHistoryLimit(ITEMS_PER_PAGE);
+
         if (value === 'racket') {
             setSearchParams({ tab: 'material' }, { replace: true });
         } else if (value === 'all') {
@@ -309,6 +580,31 @@ function MyBookingsPage() {
         } else {
             setSearchParams({ tab: value }, { replace: true });
         }
+    };
+
+    const handleTabChange = async (value: BookingTab) => {
+        if (value !== 'racket' && tabDataRef.current[value] === undefined && userId !== undefined) {
+            try {
+                const apiType = getApiTypeForTab(value);
+                const result = await bookingService.getUserBookingsPage(userId, {
+                    page: 0,
+                    size: FETCH_PAGE_SIZE,
+                    type: apiType,
+                });
+                setTabData((current) => ({
+                    ...current,
+                    [value]: {
+                        bookings: result.content,
+                        page: result.number,
+                        hasMore: !result.last,
+                    },
+                }));
+            } catch {
+                setError('No se han podido cargar tus reservas. Inténtalo de nuevo.');
+                return;
+            }
+        }
+        applyTabSwitch(value);
     };
 
     const handleCancelBooking = async () => {
@@ -319,16 +615,24 @@ function MyBookingsPage() {
             if (itemToActOn.type === 'racket') {
                 const updatedUser = await racketService.returnRacket(user.id);
                 const historyItems = bookingService.toRacketHistoryItems(updatedUser.racketHistory ?? []);
-                setBookings((currentBookings) => [
-                    ...currentBookings.filter((booking) => booking.type !== 'racket'),
-                    ...historyItems,
-                ]);
+                setMaterialItems(historyItems);
                 setActionSuccess('Raqueta devuelta con éxito');
             } else {
                 await bookingService.cancelBooking(itemToActOn.id, itemToActOn.type);
-                setBookings((currentBookings) => currentBookings.map((booking) => (
-                    booking.id === itemToActOn.id ? { ...booking, status: 'CANCELLED' } : booking
-                )));
+                setTabData((current) => {
+                    const updated: Partial<Record<BookingTab, TabCacheEntry>> = {};
+                    for (const [key, entry] of Object.entries(current) as [BookingTab, TabCacheEntry | undefined][]) {
+                        if (entry) {
+                            updated[key] = {
+                                ...entry,
+                                bookings: entry.bookings.map((booking) => (
+                                    booking.id === itemToActOn.id ? { ...booking, status: 'CANCELLED' } : booking
+                                )),
+                            };
+                        }
+                    }
+                    return updated;
+                });
                 setActionSuccess('Reserva cancelada con éxito');
             }
             setItemToActOn(null);
@@ -343,6 +647,9 @@ function MyBookingsPage() {
 
     const visiblePending = filteredPendingBookings.slice(0, pendingLimit);
     const visibleHistory = filteredHistoryBookings.slice(0, historyLimit);
+    const confirmActionLabel = itemToActOn?.type === 'racket'
+        ? 'Confirmar devolución'
+        : 'Confirmar cancelación';
 
     if (isAuthLoading || !isAuthenticated) {
         return (
@@ -352,46 +659,143 @@ function MyBookingsPage() {
         );
     }
 
+    const bookingsContent = filteredBookings.length === 0 ? (
+        <EmptyState tab={tabValue} />
+    ) : (
+        <Box>
+            {pendingBookings.length > 0 && (
+                <Box sx={{ mb: finishedBookings.length > 0 ? 5 : 0 }}>
+                    <Typography component="h2" variant="h5" sx={{ mb: 2, color: 'white', fontWeight: 900 }}>
+                        Reservas pendientes
+                    </Typography>
+                    <StaggerGroup>
+                        <Grid container spacing={3}>
+                            {visiblePending.map((booking) => (
+                                <Grid key={booking.id} size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
+                                    <StaggerItem sx={{ width: '100%', display: 'flex' }}>
+                                        <BookingCard
+                                            booking={booking}
+                                            showMap={mapsReady}
+                                            onAction={setItemToActOn}
+                                        />
+                                    </StaggerItem>
+                                </Grid>
+                            ))}
+                        </Grid>
+                    </StaggerGroup>
+                    {(pendingLimit < filteredPendingBookings.length || hasMoreBookings) && (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
+                            <Button
+                                variant="contained"
+                                disableElevation
+                                disabled={isLoadingMorePending}
+                                startIcon={isLoadingMorePending ? <CircularProgress size={18} color="inherit" /> : undefined}
+                                onClick={() => void loadMoreBookings('pending')}
+                                sx={{
+                                    bgcolor: 'white',
+                                    color: '#111318',
+                                    fontWeight: 800,
+                                    borderRadius: 3,
+                                    textTransform: 'none',
+                                    px: 4,
+                                    py: 1,
+                                    '&:hover': { bgcolor: 'grey.200' },
+                                }}
+                            >
+                                Más resultados
+                            </Button>
+                        </Box>
+                    )}
+                </Box>
+            )}
+            {filteredHistoryBookings.length > 0 && (
+                <Box>
+                    <Typography component="h2" variant="h5" sx={{ mb: 2, color: 'white', fontWeight: 900 }}>
+                        {tabValue === 'racket' ? 'Palas usadas anteriormente' : 'Reservas terminadas'}
+                    </Typography>
+                    <StaggerGroup>
+                        <Grid container spacing={3}>
+                            {visibleHistory.map((booking) => (
+                                <Grid key={booking.id} size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
+                                    <StaggerItem sx={{ width: '100%', display: 'flex' }}>
+                                        <BookingCard
+                                            booking={booking}
+                                            showMap={mapsReady}
+                                            onAction={setItemToActOn}
+                                        />
+                                    </StaggerItem>
+                                </Grid>
+                            ))}
+                        </Grid>
+                    </StaggerGroup>
+                    {(historyLimit < filteredHistoryBookings.length || hasMoreBookings) && (
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
+                            <Button
+                                variant="contained"
+                                disableElevation
+                                disabled={isLoadingMoreHistory}
+                                startIcon={isLoadingMoreHistory ? <CircularProgress size={18} color="inherit" /> : undefined}
+                                onClick={() => void loadMoreBookings('history')}
+                                sx={{
+                                    bgcolor: 'white',
+                                    color: '#111318',
+                                    fontWeight: 800,
+                                    borderRadius: 3,
+                                    textTransform: 'none',
+                                    px: 4,
+                                    py: 1,
+                                    '&:hover': { bgcolor: 'grey.200' },
+                                }}
+                            >
+                                Más resultados
+                            </Button>
+                        </Box>
+                    )}
+                </Box>
+            )}
+        </Box>
+    );
+
     return (
         <Box component="section" sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 4, sm: 6 } }}>
-          <RevealBlock>
-            <Box sx={{ mb: 3 }}>
-                <Typography component="p" sx={{ color: '#e60012', fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase' }}>
-                    Tu actividad
-                </Typography>
-                <Typography component="h1" sx={{ mt: 0.75, color: 'white', fontSize: { xs: 30, sm: 36 }, fontWeight: 900, letterSpacing: '-0.025em' }}>
-                    Todas mis reservas
-                </Typography>
-                <Typography sx={{ mt: 1, color: '#c2c5cd' }}>
-                    Consulta tus partidos, entrenamientos y material alquilado.
-                </Typography>
-            </Box>
+            <RevealBlock>
+                <Box sx={{ mb: 3 }}>
+                    <Typography component="p" sx={{ color: '#e60012', fontSize: 12, fontWeight: 800, letterSpacing: '0.2em', textTransform: 'uppercase' }}>
+                        Tu actividad
+                    </Typography>
+                    <Typography component="h1" sx={{ mt: 0.75, color: 'white', fontSize: { xs: 30, sm: 36 }, fontWeight: 900, letterSpacing: '-0.025em' }}>
+                        Todas mis reservas
+                    </Typography>
+                    <Typography sx={{ mt: 1, color: '#c2c5cd' }}>
+                        Consulta tus partidos, entrenamientos y material alquilado.
+                    </Typography>
+                </Box>
 
-            <Paper
-                elevation={0}
-                sx={{
-                    mb: 3,
-                    px: { xs: 1, sm: 2 },
-                    borderRadius: 4,
-                    boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
-                }}
-            >
-                <Tabs
-                    value={tabValue}
-                    onChange={(_event, value: BookingTab) => handleTabChange(value)}
-                    variant="scrollable"
-                    scrollButtons="auto"
-                    aria-label="Filtrar mis reservas"
+                <Paper
+                    elevation={0}
                     sx={{
-                        '& .MuiTab-root': { minHeight: 56, color: '#626875', fontWeight: 800, textTransform: 'none' },
-                        '& .Mui-selected': { color: '#e60012 !important' },
-                        '& .MuiTabs-indicator': { bgcolor: '#e60012', height: 3, borderRadius: 2 },
+                        mb: 3,
+                        px: { xs: 1, sm: 2 },
+                        borderRadius: 4,
+                        boxShadow: '0 12px 32px rgba(17, 19, 24, 0.08)',
                     }}
                 >
-                    {tabs.map((tab) => <Tab key={tab.value} value={tab.value} label={tab.label} />)}
-                </Tabs>
-            </Paper>
-          </RevealBlock>
+                    <Tabs
+                        value={tabValue}
+                        onChange={(_event, value: BookingTab) => void handleTabChange(value)}
+                        variant="scrollable"
+                        scrollButtons="auto"
+                        aria-label="Filtrar mis reservas"
+                        sx={{
+                            '& .MuiTab-root': { minHeight: 56, color: '#626875', fontWeight: 800, textTransform: 'none' },
+                            '& .Mui-selected': { color: '#e60012 !important' },
+                            '& .MuiTabs-indicator': { bgcolor: '#e60012', height: 3, borderRadius: 2 },
+                        }}
+                    >
+                        {tabs.map((tab) => <Tab key={tab.value} value={tab.value} label={tab.label} />)}
+                    </Tabs>
+                </Paper>
+            </RevealBlock>
 
             {error && (
                 <Alert
@@ -402,6 +806,10 @@ function MyBookingsPage() {
                             color="inherit"
                             size="small"
                             onClick={() => {
+                                initialLoadTabRef.current = tabValue;
+                                skeletonShownAtRef.current = null;
+                                setTabData({});
+                                setMapsReady(import.meta.env.MODE === 'test');
                                 setIsLoading(true);
                                 setError(null);
                                 setReloadCount((count) => count + 1);
@@ -415,7 +823,7 @@ function MyBookingsPage() {
                 </Alert>
             )}
 
-            {isLoading && (
+            {showSkeleton && (
                 <CardGridSkeleton
                     cards={4}
                     height={184}
@@ -426,115 +834,30 @@ function MyBookingsPage() {
                 />
             )}
 
-            {!isLoading && !error && (
-                <Box sx={{ position: 'relative' }}>
-                    <AnimatePresence mode="popLayout" initial={false} custom={tabDirection}>
-                        <motion.div
-                            key={tabValue}
-                            custom={tabDirection}
-                            variants={tabFanVariants}
-                            initial="initial"
-                            animate="animate"
-                            exit="exit"
-                            style={{
-                                width: '100%',
-                                transformOrigin: '50% 145%',
-                                backfaceVisibility: 'hidden',
-                                WebkitFontSmoothing: 'antialiased',
-                                willChange: 'transform, opacity',
-                            }}
-                        >
-                            {filteredBookings.length === 0 ? (
-                                <EmptyState tab={tabValue} />
-                            ) : (
-                <Box>
-                    {pendingBookings.length > 0 && (
-                        <Box sx={{ mb: finishedBookings.length > 0 ? 5 : 0 }}>
-                            <Typography component="h2" variant="h5" sx={{ mb: 2, color: 'white', fontWeight: 900 }}>
-                                Reservas pendientes
-                            </Typography>
-                            <StaggerGroup>
-                                <Grid container spacing={3}>
-                                    {visiblePending.map((booking) => (
-                                        <Grid key={booking.id} size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
-                                            <StaggerItem sx={{ width: '100%', display: 'flex' }}>
-                                                <BookingCard
-                                                    booking={booking}
-                                                    showMap={mapsReady}
-                                                    onAction={setItemToActOn}
-                                                />
-                                            </StaggerItem>
-                                        </Grid>
-                                    ))}
-                                </Grid>
-                            </StaggerGroup>
-                            {pendingLimit < filteredPendingBookings.length && (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
-                                    <Button
-                                        variant="contained"
-                                        disableElevation
-                                        onClick={() => setPendingLimit((previousLimit) => previousLimit + ITEMS_PER_PAGE)}
-                                        sx={{
-                                            bgcolor: 'white',
-                                            color: '#111318',
-                                            fontWeight: 800,
-                                            borderRadius: 3,
-                                            textTransform: 'none',
-                                            px: 4,
-                                            py: 1,
-                                            '&:hover': { bgcolor: 'grey.200' },
-                                        }}
-                                    >
-                                        Más resultados
-                                    </Button>
-                                </Box>
-                            )}
-                        </Box>
-                    )}
-                    {filteredHistoryBookings.length > 0 && (
-                        <Box>
-                            <Typography component="h2" variant="h5" sx={{ mb: 2, color: 'white', fontWeight: 900 }}>
-                                {tabValue === 'racket' ? 'Palas usadas anteriormente' : 'Reservas terminadas'}
-                            </Typography>
-                            <StaggerGroup>
-                                <Grid container spacing={3}>
-                                    {visibleHistory.map((booking) => (
-                                        <Grid key={booking.id} size={{ xs: 12, md: 6 }} sx={{ display: 'flex' }}>
-                                            <StaggerItem sx={{ width: '100%', display: 'flex' }}>
-                                                <BookingCard booking={booking} showMap={mapsReady} onAction={setItemToActOn} />
-                                            </StaggerItem>
-                                        </Grid>
-                                    ))}
-                                </Grid>
-                            </StaggerGroup>
-                            {historyLimit < filteredHistoryBookings.length && (
-                                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, mb: 4 }}>
-                                    <Button
-                                        variant="contained"
-                                        disableElevation
-                                        onClick={() => setHistoryLimit((previousLimit) => previousLimit + ITEMS_PER_PAGE)}
-                                        sx={{
-                                            bgcolor: 'white',
-                                            color: '#111318',
-                                            fontWeight: 800,
-                                            borderRadius: 3,
-                                            textTransform: 'none',
-                                            px: 4,
-                                            py: 1,
-                                            '&:hover': { bgcolor: 'grey.200' },
-                                        }}
-                                    >
-                                        Más resultados
-                                    </Button>
-                                </Box>
-                            )}
-                        </Box>
-                    )}
+            {isContentReady && !error && (
+                hasSwitched ? (
+                    <Box sx={{ position: 'relative' }}>
+                        <AnimatePresence mode="popLayout" custom={tabDirection}>
+                            <motion.div
+                                key={tabValue}
+                                custom={tabDirection}
+                                variants={tabFanVariants}
+                                initial="initial"
+                                animate="animate"
+                                exit="exit"
+                                style={{
+                                    width: '100%',
+                                    transformOrigin: '50% 145%',
+                                    backfaceVisibility: 'hidden',
+                                    WebkitFontSmoothing: 'antialiased',
+                                    willChange: 'transform, opacity',
+                                }}
+                            >
+                                {bookingsContent}
+                            </motion.div>
+                        </AnimatePresence>
                     </Box>
-                            )}
-                        </motion.div>
-                    </AnimatePresence>
-                </Box>
+                ) : bookingsContent
             )}
 
             <Dialog
@@ -612,9 +935,7 @@ function MyBookingsPage() {
                             py: 0.9,
                         }}
                     >
-                        {isSubmitting
-                            ? <CircularProgress size={22} color="inherit" />
-                            : itemToActOn?.type === 'racket' ? 'Confirmar devolución' : 'Confirmar cancelación'}
+                        {isSubmitting ? <CircularProgress size={22} color="inherit" /> : confirmActionLabel}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -647,22 +968,16 @@ function BookingCard({
                          booking,
                          showMap = true,
                          onAction,
-                     }: {
+                     }: Readonly<{
     booking: BookingItem;
     showMap?: boolean;
     onAction: (booking: BookingItem) => void;
-}) {
+}>) {
     const hasPassed = hasBookingPassed(booking);
     const canCancel = booking.type !== 'racket' && booking.status === 'PENDING' && !hasPassed;
     const canReturn = booking.type === 'racket' && booking.status === 'ACTIVE';
     const canAct = canCancel || canReturn;
-    const statusLabel = booking.type === 'racket' && booking.status === 'RETURNED'
-        ? 'Devuelta'
-        : booking.status === 'CANCELLED'
-            ? 'Cancelada'
-            : booking.status === 'COMPLETED' || (hasPassed && booking.status !== 'CANCELLED')
-                ? 'Completada'
-                : null;
+    const statusLabel = getBookingStatusLabel(booking, hasPassed);
 
     return (
         <Card
@@ -686,14 +1001,22 @@ function BookingCard({
             }}
         >
             {hasCourtCoordinates(booking) ? (
-                <Box sx={{ width: { xs: '100%', sm: 144 }, height: { xs: 150, sm: '100%' }, flexShrink: 0, overflow: 'hidden', bgcolor: '#f0f1f4' }}>
+                <Box
+                    sx={{
+                        width: { xs: '100%', sm: 144 },
+                        height: { xs: 150, sm: '100%' },
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                        bgcolor: '#f0f1f4',
+                    }}
+                >
                     {showMap && (
-                    <CourtMap
-                        latitude={booking.latitude}
-                        longitude={booking.longitude}
-                        name={booking.title}
-                        interactive={false}
-                    />
+                        <CourtMap
+                            latitude={booking.latitude}
+                            longitude={booking.longitude}
+                            name={booking.title}
+                            interactive={false}
+                        />
                     )}
                 </Box>
             ) : (

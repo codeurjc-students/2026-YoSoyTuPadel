@@ -80,7 +80,11 @@ class UserServerSystemTest extends BaseIntegrationTest {
                 .then()
                 .statusCode(200)
                 .body("content", hasSize(1))
-                .body("content[0].name", equalTo("Coach Fernando"));
+                .body("content[0].name", equalTo("Coach Fernando"))
+                .body("totalElements", equalTo(1))
+                .body("totalPages", equalTo(1))
+                .body("last", equalTo(true))
+                .body("size", equalTo(9));
     }
 
     @Test

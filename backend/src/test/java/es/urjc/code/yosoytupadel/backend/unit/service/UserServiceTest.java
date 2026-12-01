@@ -1,16 +1,12 @@
 package es.urjc.code.yosoytupadel.backend.unit.service;
 
-import es.urjc.code.yosoytupadel.backend.dto.CoachDTO;
-import es.urjc.code.yosoytupadel.backend.dto.CoachCreateDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserUpdateDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserMapper;
+import es.urjc.code.yosoytupadel.backend.dto.*;
 import es.urjc.code.yosoytupadel.backend.entities.Racket;
 import es.urjc.code.yosoytupadel.backend.entities.User;
 import es.urjc.code.yosoytupadel.backend.entities.UserRole;
+import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.RacketRepository;
 import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
-import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,18 +14,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,16 +82,54 @@ class UserServiceTest {
     }
 
     @Test
-    void getAllCoachs_ShouldReturnListOfCoachDTOs() {
-        List<User> coaches = Arrays.asList(coach);
-        when(userRepository.findByRole(UserRole.COACH)).thenReturn(coaches);
+    void getAllUsers_ShouldReturnFilteredPage() {
+        var pageable = PageRequest.of(0, 10);
+        List<User> users = List.of(student);
+        when(userRepository.findAllByRole(UserRole.USER, pageable))
+                .thenReturn(new PageImpl<>(users, pageable, users.size()));
+        when(userMapper.toDTO(student)).thenReturn(studentDTO);
+
+        Page<UserDTO> result = userService.getAllUsers(UserRole.USER, pageable);
+
+        assertThat(result.getContent()).containsExactly(studentDTO);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAllByRole(UserRole.USER, pageable);
+    }
+
+    @Test
+    void getAllUsers_WhenRoleIsNull_ShouldReturnUnfilteredPage() {
+        var pageable = PageRequest.of(0, 10);
+        List<User> users = List.of(student, coach);
+        UserDTO coachUserDTO = mock(UserDTO.class);
+        when(userRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(users, pageable, users.size()));
+        when(userMapper.toDTO(student)).thenReturn(studentDTO);
+        when(userMapper.toDTO(coach)).thenReturn(coachUserDTO);
+
+        var result = userService.getAllUsers(null, pageable);
+
+        assertThat(result.getContent()).containsExactly(studentDTO, coachUserDTO);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAll(pageable);
+        verify(userRepository, never()).findAllByRole(any(), any(Pageable.class));
+    }
+
+    @Test
+    void getCoachs_ShouldReturnPagedCoachDtos() {
+        var pageable = PageRequest.of(0, 9);
+        List<User> coaches = List.of(coach);
+        when(userRepository.findAllByRole(UserRole.COACH, pageable))
+                .thenReturn(new PageImpl<>(coaches, pageable, coaches.size()));
         when(userMapper.toCoachDTO(coach)).thenReturn(coachDTO);
 
-        Collection<CoachDTO> result = userService.getAllCoachs();
+        var result = userService.getCoachs(pageable);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.iterator().next().name()).isEqualTo("Entrenador Pepe");
-        verify(userRepository, times(1)).findByRole(UserRole.COACH);
+        assertThat(result.getContent()).containsExactly(coachDTO);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAllByRole(UserRole.COACH, pageable);
     }
 
     @Test
@@ -144,7 +180,7 @@ class UserServiceTest {
         // We verified that the stock was deducted and the usage was reset
         assertThat(racket.getStock()).isEqualTo(4);
         assertThat(student.getRacket()).isEqualTo(racket);
-        assertThat(student.getRacketUsages()).isEqualTo(0);
+        assertThat(student.getRacketUsages()).isZero();
 
         assertThat(result).isEqualTo(studentDTO);
     }

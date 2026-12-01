@@ -34,7 +34,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.sql.Blob;
 import java.sql.SQLException;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -68,8 +67,11 @@ public class UserService {
 
 
     @Transactional(readOnly = true)
-    public Collection<UserDTO> getAllUsers() {
-        return userMapper.toDTOs(userRepository.findAll());
+    public Page<UserDTO> getAllUsers(UserRole role, Pageable pageable) {
+        if (role != null) {
+            return userRepository.findAllByRole(role, pageable).map(userMapper::toDTO);
+        }
+        return userRepository.findAll(pageable).map(userMapper::toDTO);
     }
 
     @Transactional(readOnly = true)
@@ -395,11 +397,7 @@ public class UserService {
 
 
 
-    public Collection<CoachDTO> getAllCoachs() {
-        return userRepository.findByRole(UserRole.COACH).stream()
-                .map(userMapper::toCoachDTO)
-                .toList();
-    }
+
 
     public Page<CoachDTO> getCoachs(Pageable pageable) {
         return userRepository.findAllByRole(UserRole.COACH, pageable)

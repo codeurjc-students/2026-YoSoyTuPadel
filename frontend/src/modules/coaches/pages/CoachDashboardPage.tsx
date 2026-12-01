@@ -1,47 +1,35 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Stack,
-  Typography,
+    Alert,
+    Avatar,
+    Box,
+    Button,
+    Card,
+    CardContent,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    Stack,
+    Typography,
 } from '@mui/material';
 import api from '../../../service/api';
 import { authService } from '../../auth/services/authService';
-import { useAuth } from '../../auth/hooks/useAuth';
-import { coachService } from '../services/coachService';
+import {
+    coachService,
+    type CoachBookingItem,
+    type CoachBookingSection,
+} from '../services/coachService';
 import {
     ListSkeleton,
     StaggerGroup,
     StaggerItem,
 } from '../../core/components/MotionPrimitives';
 
-interface CoachBooking {
-  booking: {
-    id: number;
-    bookingDate: string;
-    startTime: string;
-    endTime: string;
-    bookingPrice: number | null;
-    status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
-    score?: string | null;
-  };
-  client: {
-    id: number;
-    name: string | null;
-    nickname: string | null;
-    skillLevel?: number | null;
-  };
-}
+const PAGE_SIZE = 10;
 
 const cardSx = {
     borderRadius: 4,
@@ -68,7 +56,7 @@ function formatTime(value: string) {
     return value.slice(0, 5);
 }
 
-function isPending(booking: CoachBooking) {
+function isPending(booking: CoachBookingItem) {
     const today = new Date();
     const todayValue = [
         today.getFullYear(),
@@ -78,16 +66,16 @@ function isPending(booking: CoachBooking) {
     return booking.booking.bookingDate >= todayValue && booking.booking.status === 'PENDING';
 }
 
-function hasBookingScore(booking: CoachBooking) {
+function hasBookingScore(booking: CoachBookingItem) {
     const score = booking.booking.score;
     return score !== null && score !== undefined && score.trim() !== '';
 }
 
-function isPendingEvaluation(booking: CoachBooking) {
+function isPendingEvaluation(booking: CoachBookingItem) {
     return booking.booking.status === 'COMPLETED' && !hasBookingScore(booking);
 }
 
-function compareCompletedBookings(a: CoachBooking, b: CoachBooking) {
+function compareCompletedBookings(a: CoachBookingItem, b: CoachBookingItem) {
     const aPendingEval = isPendingEvaluation(a);
     const bPendingEval = isPendingEvaluation(b);
 
@@ -103,14 +91,19 @@ function compareCompletedBookings(a: CoachBooking, b: CoachBooking) {
     return b.booking.startTime.localeCompare(a.booking.startTime);
 }
 
+function mergeUniqueBookings(current: CoachBookingItem[], incoming: CoachBookingItem[]) {
+    const existingIds = new Set(current.map((item) => item.booking.id));
+    return [...current, ...incoming.filter((item) => !existingIds.has(item.booking.id))];
+}
+
 const SCORE_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-function getScoreDescription(score: number| null): string {
-    if (score === null) return `Selecciona una puntuación del 0 al 10`;
+function getScoreDescription(score: number | null): string {
+    if (score === null) return 'Selecciona una puntuación del 0 al 10';
     if (score === 0) return 'Nivel muy por debajo del actual';
-    if (score < 5) return `Nivel por debajo del actual`;
+    if (score < 5) return 'Nivel por debajo del actual';
     if (score === 5) return 'Nivel adecuado';
-    if (score < 10) return `Nivel por encima del actual`;
+    if (score < 10) return 'Nivel por encima del actual';
     return 'Nivel muy por encima del actual';
 }
 
@@ -119,14 +112,13 @@ function CoachBookingCard({
                               onCancel,
                               onEvaluate,
                           }: Readonly<{
-    item: CoachBooking;
+    item: CoachBookingItem;
     onCancel: () => void;
     onEvaluate: () => void;
 }>) {
-
     const clientName = item.client.name || item.client.nickname || 'Cliente sin nombre';
     const booking = item.booking;
-    const hasScore = booking.score !== null && booking.score !== undefined && booking.score.trim() !== '';
+    const hasScore = hasBookingScore(item);
 
     const statusChipSx = {
         width: 115,
@@ -213,12 +205,20 @@ function CoachBookingCard({
     }
 
     return (
-        <Card elevation={0} sx={{ ...cardSx, transition: 'transform 300ms ease, box-shadow 300ms ease', '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 16px 36px rgba(17, 19, 24, 0.14)' } }}>
+        <Card
+            elevation={0}
+            sx={{
+                ...cardSx,
+                transition: 'transform 250ms ease, box-shadow 250ms ease',
+                '&:hover': { transform: 'translateY(-4px)', boxShadow: '0 16px 36px rgba(17, 19, 24, 0.14)' },
+            }}
+        >
             <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
                     <Avatar
                         src={`/api/v1/users/${item.client.id}/image`}
                         alt={clientName}
+                        slotProps={{ img: { loading: 'lazy', decoding: 'async' } }}
                         sx={{ width: 76, height: 76, bgcolor: '#e60012', fontWeight: 900, fontSize: 24 }}
                     >
                         {initials(clientName)}
@@ -247,14 +247,22 @@ function CoachBookingCard({
 }
 
 function CoachDashboardPage() {
-    const { user } = useAuth();
-    const [bookings, setBookings] = useState<CoachBooking[]>([]);
+    const [pendingBookings, setPendingBookings] = useState<CoachBookingItem[]>([]);
+    const [pendingPage, setPendingPage] = useState(0);
+    const [hasMorePending, setHasMorePending] = useState(false);
+    const [isLoadingMorePending, setIsLoadingMorePending] = useState(false);
+
+    const [completedBookings, setCompletedBookings] = useState<CoachBookingItem[]>([]);
+    const [completedPage, setCompletedPage] = useState(0);
+    const [hasMoreCompleted, setHasMoreCompleted] = useState(false);
+    const [isLoadingMoreCompleted, setIsLoadingMoreCompleted] = useState(false);
+
     const [isLoading, setIsLoading] = useState(true);
     const [showSkeleton, setShowSkeleton] = useState(() => import.meta.env.MODE === 'test');
     const [loadError, setLoadError] = useState<string | null>(null);
-    const [bookingToCancel, setBookingToCancel] = useState<CoachBooking | null>(null);
-    const [bookingToEvaluate, setBookingToEvaluate] = useState<CoachBooking | null>(null);
-    const [selectedScore, setSelectedScore] = useState<number| null>(null);
+    const [bookingToCancel, setBookingToCancel] = useState<CoachBookingItem | null>(null);
+    const [bookingToEvaluate, setBookingToEvaluate] = useState<CoachBookingItem | null>(null);
+    const [selectedScore, setSelectedScore] = useState<number | null>(null);
     const [isEvaluating, setIsEvaluating] = useState(false);
 
     useEffect(() => {
@@ -262,40 +270,97 @@ function CoachDashboardPage() {
             setShowSkeleton(false);
             return;
         }
-        const timer = window.setTimeout(() => setShowSkeleton(true), 180);
+        const timer = window.setTimeout(() => setShowSkeleton(true), 400);
         return () => window.clearTimeout(timer);
     }, [isLoading]);
 
     useEffect(() => {
         const controller = new AbortController();
-        void api.get<CoachBooking[]>('/api/v1/bookings/coach', { signal: controller.signal })
-            .then(({ data }) => setBookings(data))
+        setLoadError(null);
+
+        void Promise.all([
+            coachService.getCoachBookings('pending', 0, PAGE_SIZE, controller.signal),
+            coachService.getCoachBookings('completed', 0, PAGE_SIZE, controller.signal),
+        ])
+            .then(([pendingResult, completedResult]) => {
+                setPendingBookings(pendingResult.content);
+                setPendingPage(pendingResult.number);
+                setHasMorePending(!pendingResult.last);
+
+                setCompletedBookings(completedResult.content);
+                setCompletedPage(completedResult.number);
+                setHasMoreCompleted(!completedResult.last);
+            })
             .catch((error: unknown) => {
-                if (!controller.signal.aborted) setLoadError(authService.getErrorMessage(error));
+                if (!controller.signal.aborted) {
+                    setLoadError(authService.getErrorMessage(error));
+                }
             })
             .finally(() => {
-                if (!controller.signal.aborted) setIsLoading(false);
+                if (!controller.signal.aborted) {
+                    setIsLoading(false);
+                }
             });
-        return () => controller.abort();
-    }, [user?.id]);
 
-    const pendingBookings = useMemo(() => bookings.filter(isPending), [bookings]);
-    const completedBookings = useMemo(() => bookings.filter((booking) => !isPending(booking)).sort(compareCompletedBookings), [bookings],);
+        return () => controller.abort();
+    }, []);
+
+    const loadMoreSection = async (section: CoachBookingSection) => {
+        const isPendingSection = section === 'pending';
+        const nextPage = (isPendingSection ? pendingPage : completedPage) + 1;
+
+        if (isPendingSection) {
+            setIsLoadingMorePending(true);
+        } else {
+            setIsLoadingMoreCompleted(true);
+        }
+        setLoadError(null);
+
+        try {
+            const result = await coachService.getCoachBookings(section, nextPage, PAGE_SIZE);
+            if (isPendingSection) {
+                setPendingBookings((current) => mergeUniqueBookings(current, result.content));
+                setPendingPage(result.number);
+                setHasMorePending(!result.last);
+            } else {
+                setCompletedBookings((current) => mergeUniqueBookings(current, result.content));
+                setCompletedPage(result.number);
+                setHasMoreCompleted(!result.last);
+            }
+        } catch (error: unknown) {
+            setLoadError(authService.getErrorMessage(error));
+        } finally {
+            if (isPendingSection) {
+                setIsLoadingMorePending(false);
+            } else {
+                setIsLoadingMoreCompleted(false);
+            }
+        }
+    };
 
     const cancelBooking = async () => {
         if (!bookingToCancel) return;
         try {
             await api.patch(`/api/v1/bookings/${bookingToCancel.booking.id}`);
-            setBookings((current) => current.map((item) => item.booking.id === bookingToCancel.booking.id
-                ? { ...item, booking: { ...item.booking, status: 'CANCELLED' } }
-                : item));
+            const cancelledItem: CoachBookingItem = {
+                ...bookingToCancel,
+                booking: { ...bookingToCancel.booking, status: 'CANCELLED' },
+            };
+
+            setPendingBookings((current) =>
+                current.filter((item) => item.booking.id !== bookingToCancel.booking.id),
+            );
+            setCompletedBookings((current) =>
+                [cancelledItem, ...current.filter((item) => item.booking.id !== cancelledItem.booking.id)]
+                    .sort(compareCompletedBookings),
+            );
             setBookingToCancel(null);
         } catch (error: unknown) {
             setLoadError(authService.getErrorMessage(error));
         }
     };
 
-    const openEvaluateDialog = (item: CoachBooking) => {
+    const openEvaluateDialog = (item: CoachBookingItem) => {
         setSelectedScore(null);
         setBookingToEvaluate(item);
     };
@@ -308,25 +373,34 @@ function CoachDashboardPage() {
             const targetClientId = updated.client.id ?? bookingToEvaluate.client.id;
             const updatedSkillLevel = updated.client.skillLevel;
 
-            setBookings((current) =>
-                current.map((item) => {
-                    const isEvaluatedBooking = item.booking.id === updated.booking.id;
-                    const isSameClient = item.client.id === targetClientId;
+            const updateClientSkill = (item: CoachBookingItem): CoachBookingItem => {
+                if (item.client.id !== targetClientId || typeof updatedSkillLevel !== 'number') {
+                    return item;
+                }
+                return {
+                    ...item,
+                    client: { ...item.client, skillLevel: updatedSkillLevel },
+                };
+            };
 
-                    if (!isEvaluatedBooking && !isSameClient) {
-                        return item;
-                    }
-
-                    return {
-                        booking: isEvaluatedBooking
-                            ? { ...item.booking, status: updated.booking.status, score: updated.booking.score }
-                            : item.booking,
-                        client:
-                            isSameClient && typeof updatedSkillLevel === 'number'
-                                ? { ...item.client, skillLevel: updatedSkillLevel }
-                                : item.client,
-                    };
-                }),
+            setPendingBookings((current) => current.map(updateClientSkill));
+            setCompletedBookings((current) =>
+                current
+                    .map((item) => {
+                        const withSkill = updateClientSkill(item);
+                        if (withSkill.booking.id !== updated.booking.id) {
+                            return withSkill;
+                        }
+                        return {
+                            ...withSkill,
+                            booking: {
+                                ...withSkill.booking,
+                                status: updated.booking.status,
+                                score: updated.booking.score,
+                            },
+                        };
+                    })
+                    .sort(compareCompletedBookings),
             );
             setBookingToEvaluate(null);
         } catch (error: unknown) {
@@ -350,39 +424,103 @@ function CoachDashboardPage() {
         descriptionColor = 'success.main';
     }
 
+    const hasAnyBookings = pendingBookings.length > 0 || completedBookings.length > 0;
+
     return (
-        <Box component="section" sx={{ maxWidth: 1220, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 4, sm: 7 } }}>
-            <Typography component="h1" align="center" sx={{ color: 'white', fontSize: { xs: 24, sm: 30 }, fontWeight: 900, letterSpacing: '0.16em', mb: 4 }}>
+        <Box
+            component="section"
+            sx={{
+                maxWidth: 1220,
+                minHeight: '100vh',
+                mx: 'auto',
+                px: { xs: 2, sm: 3, lg: 4 },
+                py: { xs: 4, sm: 7 },
+            }}
+        >
+            <Typography
+                component="h1"
+                align="center"
+                sx={{ color: 'white', fontSize: { xs: 24, sm: 30 }, fontWeight: 900, letterSpacing: '0.16em', mb: 4 }}
+            >
                 PANEL DE ENTRENADOR
             </Typography>
+
             {isLoading && showSkeleton && (
                 <Box role="progressbar" aria-label="Cargando reservas">
                     <ListSkeleton rows={4} height={116} />
                 </Box>
             )}
-            {!isLoading && loadError && <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{loadError}</Alert>}
-            {!isLoading && (!loadError || bookings.length > 0) && (
+
+            {!isLoading && loadError && (
+                <Alert severity="error" sx={{ mb: 3, borderRadius: 2 }}>{loadError}</Alert>
+            )}
+
+            {!isLoading && (!loadError || hasAnyBookings) && (
                 <Stack spacing={4}>
                     {[
-                        { title: 'Reservas pendientes', items: pendingBookings },
-                        { title: 'Reservas terminadas', items: completedBookings },
-                    ].map(({ title, items }) => (
+                        {
+                            key: 'pending' as const,
+                            title: 'Reservas pendientes',
+                            items: pendingBookings,
+                            hasMore: hasMorePending,
+                            isLoadingMore: isLoadingMorePending,
+                        },
+                        {
+                            key: 'completed' as const,
+                            title: 'Reservas terminadas',
+                            items: completedBookings,
+                            hasMore: hasMoreCompleted,
+                            isLoadingMore: isLoadingMoreCompleted,
+                        },
+                    ].map(({ key, title, items, hasMore, isLoadingMore }) => (
                         <Box key={title}>
                             <Typography sx={{ color: 'white', fontSize: 20, fontWeight: 900, mb: 2 }}>{title}</Typography>
-                            <StaggerGroup>
-                            <Stack spacing={2}>
-                                {items.map((item) => (
-                                    <StaggerItem key={item.booking.id}>
-                                        <CoachBookingCard key={item.booking.id} item={item} onCancel={() => setBookingToCancel(item)} onEvaluate={() => openEvaluateDialog(item)} />
-                                    </StaggerItem>
-                                ))}
-                                {items.length === 0 && <Typography sx={{ color: 'grey.400' }}>No hay reservas en esta sección.</Typography>}
-                            </Stack>
-                            </StaggerGroup>
+                            {items.length > 0 && (
+                                <StaggerGroup>
+                                    <Stack spacing={2}>
+                                        {items.map((item) => (
+                                            <StaggerItem key={item.booking.id}>
+                                                <CoachBookingCard
+                                                    item={item}
+                                                    onCancel={() => setBookingToCancel(item)}
+                                                    onEvaluate={() => openEvaluateDialog(item)}
+                                                />
+                                            </StaggerItem>
+                                        ))}
+                                    </Stack>
+                                </StaggerGroup>
+                            )}
+                            {items.length === 0 && (
+                                <Typography sx={{ color: 'grey.400' }}>No hay reservas en esta sección.</Typography>
+                            )}
+                            {hasMore && (
+                                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2.5 }}>
+                                    <Button
+                                        variant="contained"
+                                        disableElevation
+                                        disabled={isLoadingMore}
+                                        startIcon={isLoadingMore ? <CircularProgress size={18} color="inherit" /> : undefined}
+                                        onClick={() => void loadMoreSection(key)}
+                                        sx={{
+                                            bgcolor: 'white',
+                                            color: 'grey.900',
+                                            fontWeight: 'bold',
+                                            borderRadius: 3,
+                                            textTransform: 'none',
+                                            px: 4,
+                                            py: 1,
+                                            '&:hover': { bgcolor: 'grey.200' },
+                                        }}
+                                    >
+                                        Más resultados
+                                    </Button>
+                                </Box>
+                            )}
                         </Box>
                     ))}
                 </Stack>
             )}
+
             <Dialog
                 open={bookingToCancel !== null}
                 onClose={() => setBookingToCancel(null)}
@@ -444,6 +582,7 @@ function CoachDashboardPage() {
                     </Button>
                 </DialogActions>
             </Dialog>
+
             <Dialog
                 open={bookingToEvaluate !== null}
                 onClose={() => !isEvaluating && setBookingToEvaluate(null)}
@@ -466,7 +605,7 @@ function CoachDashboardPage() {
                             : ''}
                     </DialogContentText>
 
-                    <Stack direction="row" spacing={1} sx={{ justifyContent:"space-between", alignItems: 'flex-start', mb: 1 }}>
+                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
                         <Typography variant="caption" sx={{ fontWeight: 800, color: 'error.main', fontSize: { xs: 11, sm: 12 } }}>
                             0: Muy por debajo
                         </Typography>
@@ -516,10 +655,10 @@ function CoachDashboardPage() {
                         })}
                     </Box>
 
-                    <Box sx={{ py: 1.5, px: 2, borderRadius: 3,  textAlign: 'center' }}>
+                    <Box sx={{ py: 1.5, px: 2, borderRadius: 3, textAlign: 'center' }}>
                         <Typography
                             variant="body2"
-                            sx={{ fontWeight: 800, color: descriptionColor}}
+                            sx={{ fontWeight: 800, color: descriptionColor }}
                         >
                             {getScoreDescription(selectedScore)}
                         </Typography>
@@ -555,7 +694,7 @@ function CoachDashboardPage() {
                     </Button>
                     <Button
                         onClick={() => void handleEvaluate()}
-                        disabled={isEvaluating|| selectedScore === null}
+                        disabled={isEvaluating || selectedScore === null}
                         variant="contained"
                         sx={{
                             width: { xs: '100%', sm: 'auto' },

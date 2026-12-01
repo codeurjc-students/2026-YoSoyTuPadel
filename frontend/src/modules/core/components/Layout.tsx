@@ -180,6 +180,7 @@ const routeVariants: Variants = {
 function Layout() {
     const location = useLocation();
     const outlet = useOutlet();
+    const isServerErrorPage = location.pathname === '/500';
     const [routeHistory, setRouteHistory] = useState<{
         current: string;
         previous: string | null;
@@ -291,7 +292,7 @@ function Layout() {
             }}
         >
             <IntroSplash />
-            <Navbar />
+            {!isServerErrorPage && <Navbar />}
             <Box
                 sx={{
                     position: 'relative',
@@ -325,9 +326,11 @@ function Layout() {
                     )}
                 </AnimatePresence>
             </Box>
-            <Box sx={{ position: 'relative', zIndex: 1 }}>
-                <Footer />
-            </Box>
+            {!isServerErrorPage && (
+                <Box sx={{ position: 'relative', zIndex: 1 }}>
+                    <Footer />
+                </Box>
+            )}
         </Box>
     );
 }

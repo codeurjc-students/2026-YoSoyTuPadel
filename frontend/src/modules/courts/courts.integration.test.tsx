@@ -53,7 +53,7 @@ describe('Courts integration', () => {
       data: url.includes('/availability') ? ['11:00'] : url.endsWith('/courts/4') ? court : {
         content: [court],
         number: 0,
-        size: 10,
+        size: 9,
         totalElements: 1,
         totalPages: 1,
         last: true,

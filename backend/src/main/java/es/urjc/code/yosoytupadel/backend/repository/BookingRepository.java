@@ -1,6 +1,9 @@
 package es.urjc.code.yosoytupadel.backend.repository;
 
 import es.urjc.code.yosoytupadel.backend.entities.Booking;
+import es.urjc.code.yosoytupadel.backend.entities.BookingType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,13 +14,6 @@ import java.time.LocalTime;
 import java.util.List;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
-
-
-    List<Booking> findByUserId(Long userId);
-
-    List<Booking> findByCoachId(Long coachId);
-
-    List<Booking> findByUserIdAndType(Long userId, es.urjc.code.yosoytupadel.backend.entities.BookingType type);
 
     @Query("SELECT b FROM Booking b " +
             "WHERE b.user.id = :userId " +
@@ -73,6 +69,32 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("currentTime") java.time.LocalTime currentTime
     );
 
-    // Paginacion
-    //Page<Booking> findByUserId(Long userId, Pageable pageable);
+    Page<Booking> findByUserId(Long userId, Pageable pageable);
+
+    Page<Booking> findByCoachId(Long coachId, Pageable pageable);
+
+    Page<Booking> findByUserIdAndType(Long userId, BookingType type, Pageable pageable);
+
+    @Query("SELECT b FROM Booking b " +
+            "WHERE b.coach.id = :coachId " +
+            "AND b.bookingDate >= :today " +
+            "AND b.status = es.urjc.code.yosoytupadel.backend.entities.BookingStatus.PENDING " +
+            "ORDER BY b.bookingDate ASC, b.startTime ASC")
+    Page<Booking> findPendingCoachBookings(
+            @Param("coachId") Long coachId,
+            @Param("today") LocalDate today,
+            Pageable pageable
+    );
+
+    @Query("SELECT b FROM Booking b " +
+            "WHERE b.coach.id = :coachId " +
+            "AND NOT (b.bookingDate >= :today AND b.status = es.urjc.code.yosoytupadel.backend.entities.BookingStatus.PENDING) " +
+            "ORDER BY CASE WHEN b.status = es.urjc.code.yosoytupadel.backend.entities.BookingStatus.COMPLETED " +
+            "AND (b.score IS NULL OR TRIM(b.score) = '') THEN 0 ELSE 1 END ASC, " +
+            "b.bookingDate DESC, b.startTime DESC")
+    Page<Booking> findCompletedCoachBookings(
+            @Param("coachId") Long coachId,
+            @Param("today") LocalDate today,
+            Pageable pageable
+    );
 }

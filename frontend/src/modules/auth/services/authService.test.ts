@@ -175,4 +175,29 @@ describe('authService', () => {
     expect(authService.getErrorMessage(duplicateEmailError)).toBe('El correo electrónico ya está en uso.');
     expect(authService.getErrorMessage(duplicateNicknameError)).toBe('El nombre de usuario ya está en uso.');
   });
+
+  it('retrieves a paginated list of users optionally filtered by role', async () => {
+    const page = {
+      content: [user],
+      number: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: page });
+
+    await expect(authService.getUsersPage(0, 10, 'USER')).resolves.toEqual(page);
+    expect(api.get).toHaveBeenCalledWith('/api/v1/users', {
+      params: { page: 0, size: 10, role: 'USER' },
+      signal: undefined,
+    });
+  });
+
+  it('retrieves a user by id', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: user });
+
+    await expect(authService.getUserById(7)).resolves.toEqual(user);
+    expect(api.get).toHaveBeenCalledWith('/api/v1/users/7', { signal: undefined });
+  });
 });

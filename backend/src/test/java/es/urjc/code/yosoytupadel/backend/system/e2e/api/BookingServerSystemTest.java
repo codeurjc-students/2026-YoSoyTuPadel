@@ -19,7 +19,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -94,7 +95,11 @@ class BookingServerSystemTest extends BaseIntegrationTest {
                 .get("/api/v1/bookings")
                 .then()
                 .statusCode(200)
-                .body("$", hasSize(1))
-                .body("[0].type", equalTo("MATCH"));
+                .body("content", hasSize(1))
+                .body("content[0].type", equalTo("MATCH"))
+                .body("totalElements", equalTo(1))
+                .body("totalPages", equalTo(1))
+                .body("last", equalTo(true))
+                .body("size", equalTo(10));
     }
 }

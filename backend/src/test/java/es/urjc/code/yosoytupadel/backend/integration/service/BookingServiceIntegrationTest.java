@@ -2,6 +2,7 @@ package es.urjc.code.yosoytupadel.backend.integration.service;
 
 import es.urjc.code.yosoytupadel.backend.BaseIntegrationTest;
 import es.urjc.code.yosoytupadel.backend.dto.BookingDTO;
+import es.urjc.code.yosoytupadel.backend.dto.CoachBookingDTO;
 import es.urjc.code.yosoytupadel.backend.entities.*;
 import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.CourtRepository;
@@ -11,19 +12,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import es.urjc.code.yosoytupadel.backend.dto.CoachBookingDTO;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.*;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Collection;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @Testcontainers
@@ -71,9 +71,11 @@ class BookingServiceIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void getAllBookings_ShouldReturnAllFromDatabase() {
-        Collection<BookingDTO> result = bookingService.getAllBookings();
-        assertThat(result).hasSize(1);
+    void getAllBookings_ShouldReturnPageFromDatabase() {
+        var result = bookingService.getAllBookings(PageRequest.of(0, 10));
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
     }
 
     @Test

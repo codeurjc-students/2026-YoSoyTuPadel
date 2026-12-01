@@ -24,6 +24,7 @@ public class CourtService {
     private CourtMapper mapper;
 
     public Collection<PreCourtDTO> getAllCourts() {
+
         return mapper.toPreDTOs(courtRepository.findAll());
     }
 
