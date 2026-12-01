@@ -21,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 import javax.sql.rowset.serial.SerialBlob;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.nio.file.Files;
 import java.sql.Blob;
 import java.sql.SQLException;

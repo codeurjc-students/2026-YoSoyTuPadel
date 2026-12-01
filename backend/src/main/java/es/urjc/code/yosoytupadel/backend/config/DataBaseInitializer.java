@@ -8,6 +8,7 @@ import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,9 +19,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @ConditionalOnProperty(name = "app.load-sample-data", havingValue = "true")
@@ -75,7 +74,7 @@ public class DataBaseInitializer implements CommandLineRunner {
         admin.setProfilePicture(imageBlob("static/images/adminProfilePicture.png"));
         newUsers.add(admin);
 
-        //student
+        // principal student
         User student = new User(
                 "Victor",
                 "victorcc02",
@@ -87,6 +86,32 @@ public class DataBaseInitializer implements CommandLineRunner {
         student.setBaseLevel(1.5);
         student.setSkillLevel(1.5);
         newUsers.add(student);
+
+        // more students
+        List<StudentSample> students = List.of(
+                new StudentSample("Laura", "laura_p", "laura.perez@alumno.com", 1.5),
+                new StudentSample("Alejandro", "alex_g", "alejandro.garcia@alumno.com", 2.0),
+                new StudentSample("Carmen", "carmen_r", "carmen.rodriguez@alumno.com", 1.0),
+                new StudentSample("David", "david_m", "david.martin@alumno.com", 2.5),
+                new StudentSample("Sara", "sara_f", "sara.fernandez@alumno.com", 1.5),
+                new StudentSample(" Rubén", "ruben_l", "ruben.lopez@alumno.com", 2.0),
+                new StudentSample("Irene", "irene_s", "irene.sanchez@alumno.com", 1.0),
+                new StudentSample("Daniel", "dani_h", "daniel.hernandez@alumno.com", 2.5),
+                new StudentSample(" Alba", "alba_d", "alba.diaz@alumno.com", 1.5)
+        );
+        for (StudentSample sample : students) {
+            User extraUser = new User(
+                    sample.name().trim(),
+                    sample.nickname().trim(),
+                    sample.email(),
+                    passwordEncoder.encode("pass"),
+                    UserRole.USER
+            );
+            extraUser.setProfilePicture(imageBlob("static/images/profile-picture-default.jpg"));
+            extraUser.setBaseLevel(sample.level());
+            extraUser.setSkillLevel(sample.level());
+            newUsers.add(extraUser);
+        }
 
         //coaches
         List<CoachSample> coaches = List.of(
@@ -194,29 +219,80 @@ public class DataBaseInitializer implements CommandLineRunner {
         }
 
         User student = userRepository.findByEmail("victor@alumno.com").orElse(null);
-        List<User> coaches = userRepository.findByRole(UserRole.COACH);
+        List<User> coaches = userRepository.findAllByRole(UserRole.COACH, Pageable.unpaged()).getContent();
         List<Court> courts = courtRepository.findAll();
-        if (student == null || coaches.isEmpty() || courts.size() < 3) {
+        List<User> allStudents = userRepository.findAllByRole(UserRole.USER, Pageable.unpaged()).getContent();
+        if (student == null || coaches.size() < 3 || courts.size() < 4) {
             return;
         }
 
         LocalDate today = LocalDate.now();
-        bookingRepository.saveAll(List.of(
-                new Booking(today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0),
-                        courts.get(0).getCourtPrice(), student, courts.get(0)),
-                new Booking(today.plusDays(2), LocalTime.of(18, 0), LocalTime.of(19, 0),
-                        courts.get(1).getCourtPrice(), student, courts.get(1)),
-                new Booking(today.plusDays(5), LocalTime.of(20, 0), LocalTime.of(21, 0),
-                        courts.get(2).getCourtPrice(), student, courts.get(2)),
-                new Booking(today.plusDays(3), LocalTime.of(9, 0), LocalTime.of(10, 0),
-                        coaches.get(0).getSessionPrice(), student, coaches.get(0)),
+        List<Booking> bookings = new ArrayList<>();
 
+        // Pending bookings (future dates, PENDING status by default)
+        bookings.add(new Booking(today.plusDays(1), LocalTime.of(10, 0), LocalTime.of(11, 0),
+                courts.get(0).getCourtPrice(), student, courts.get(0)));
+        bookings.add(new Booking(today.plusDays(2), LocalTime.of(18, 0), LocalTime.of(19, 0),
+                courts.get(1).getCourtPrice(), student, courts.get(1)));
+        bookings.add(new Booking(today.plusDays(4), LocalTime.of(16, 30), LocalTime.of(17, 30),
+                courts.get(2).getCourtPrice(), student, courts.get(2)));
+        bookings.add(new Booking(today.plusDays(6), LocalTime.of(19, 0), LocalTime.of(20, 0),
+                courts.get(3).getCourtPrice(), student, courts.get(3)));
+        bookings.add(new Booking(today.plusDays(3), LocalTime.of(9, 0), LocalTime.of(10, 0),
+                coaches.get(0).getSessionPrice(), student, coaches.get(0)));
+        bookings.add(new Booking(today.plusDays(5), LocalTime.of(17, 0), LocalTime.of(18, 0),
+                coaches.get(2).getSessionPrice(), student, coaches.get(2)));
 
-                new Booking(today.minusDays(4), LocalTime.of(17, 0), LocalTime.of(18, 0),
-                        courts.get(0).getCourtPrice(), student, courts.get(0)),
-                new Booking(today.minusWeeks(1), LocalTime.of(11, 0), LocalTime.of(12, 0),
-                        coaches.get(1).getSessionPrice(), student, coaches.get(1))
-        ));
+        // Completed unrated bookings (past dates, COMPLETED status and null score)
+        bookings.add(completedMatch(today.minusDays(2), LocalTime.of(17, 0), student, courts.get(0)));
+        bookings.add(completedMatch(today.minusDays(5), LocalTime.of(19, 30), student, courts.get(1)));
+        bookings.add(completedMatch(today.minusWeeks(1), LocalTime.of(11, 0), student, courts.get(2)));
+        bookings.add(completedMatch(today.minusDays(11), LocalTime.of(20, 0), student, courts.get(3)));
+        bookings.add(completedTraining(today.minusDays(3), LocalTime.of(10, 0), student, coaches.get(0), null));
+        bookings.add(completedTraining(today.minusDays(6), LocalTime.of(18, 0), student, coaches.get(1), null));
+        bookings.add(completedTraining(today.minusDays(9), LocalTime.of(12, 0), student, coaches.get(2), null));
+
+        // Completed and rated bookings (past training sessions with integer score 0-10)
+        bookings.add(completedTraining(today.minusDays(8), LocalTime.of(11, 0), student, coaches.get(1), "8"));
+        bookings.add(completedTraining(today.minusWeeks(2), LocalTime.of(16, 0), student, coaches.get(0), "9"));
+        bookings.add(completedTraining(today.minusWeeks(3), LocalTime.of(18, 30), student, coaches.get(2), "7"));
+
+        // Additional bookings to populate coach and admin dashboards
+        for (int i = 0; i < allStudents.size(); i++) {
+            User peer = allStudents.get(i);
+            if (peer.getId() != null && peer.getId().equals(student.getId())) {
+                continue;
+            }
+            Court court = courts.get(i % courts.size());
+            User coach = coaches.get(i % coaches.size());
+            int offset = (i % 7) + 1;
+
+            // Future pending bookings
+            bookings.add(new Booking(today.plusDays(offset), LocalTime.of(11, 0), LocalTime.of(12, 0),
+                    court.getCourtPrice(), peer, court));
+            bookings.add(new Booking(today.plusDays(offset + 1), LocalTime.of(17, 0), LocalTime.of(18, 0),
+                    coach.getSessionPrice(), peer, coach));
+
+            // Past completed bookings (matches are always unrated; trainings alternate)
+            String trainingScore = (i % 2 == 0) ? null : String.valueOf(6 + (i % 5));
+            bookings.add(completedTraining(today.minusDays(offset + 1), LocalTime.of(18, 0), peer, coach, trainingScore));
+            bookings.add(completedMatch(today.minusDays(offset + 2), LocalTime.of(19, 0), peer, court));
+        }
+
+        bookingRepository.saveAll(bookings);
+    }
+
+    private Booking completedMatch(LocalDate date, LocalTime startTime, User user, Court court) {
+        Booking booking = new Booking(date, startTime, startTime.plusHours(1), court.getCourtPrice(), user, court);
+        booking.setStatus(BookingStatus.COMPLETED);
+        return booking;
+    }
+
+    private Booking completedTraining(LocalDate date, LocalTime startTime, User user, User coach, String score) {
+        Booking booking = new Booking(date, startTime, startTime.plusHours(1), coach.getSessionPrice(), user, coach);
+        booking.setStatus(BookingStatus.COMPLETED);
+        booking.setScore(score);
+        return booking;
     }
 
     private java.sql.Blob imageBlob(String classpath) throws IOException, SQLException {
@@ -241,5 +317,12 @@ public class DataBaseInitializer implements CommandLineRunner {
             double pricePerDay,
             int stock,
             String imageName
+    ) {}
+
+    private record StudentSample(
+            String name,
+            String nickname,
+            String email,
+            double level
     ) {}
 }

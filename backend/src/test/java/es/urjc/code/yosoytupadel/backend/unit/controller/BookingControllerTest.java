@@ -2,29 +2,30 @@ package es.urjc.code.yosoytupadel.backend.unit.controller;
 
 import es.urjc.code.yosoytupadel.backend.controller.BookingController;
 import es.urjc.code.yosoytupadel.backend.dto.BookingDTO;
+import es.urjc.code.yosoytupadel.backend.dto.CoachBookingDTO;
+import es.urjc.code.yosoytupadel.backend.dto.UserDTO;
 import es.urjc.code.yosoytupadel.backend.entities.BookingStatus;
 import es.urjc.code.yosoytupadel.backend.entities.BookingType;
 import es.urjc.code.yosoytupadel.backend.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.hamcrest.Matchers.hasSize;
-import org.springframework.http.MediaType;
-import org.springframework.http.HttpHeaders;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -33,7 +34,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(
         controllers = BookingController.class,
@@ -65,26 +70,38 @@ class BookingControllerTest {
 
     @Test
     void getAllBookings_ShouldReturnList() throws Exception {
-        when(bookingService.getAllBookings()).thenReturn(Arrays.asList(dto1, dto2));
+        when(bookingService.getAllBookings(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(Arrays.asList(dto1, dto2), PageRequest.of(0, 10), 2));
 
         mockMvc.perform(get("/api/v1/bookings")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(10));
 
-        verify(bookingService, times(1)).getAllBookings();
+        verify(bookingService).getAllBookings(argThat(pageable ->
+                pageable.getPageNumber() == 0 && pageable.getPageSize() == 10));
     }
 
     @Test
     void getAllBookings_WhenEmpty_ShouldReturnEmptyList() throws Exception {
-        when(bookingService.getAllBookings()).thenReturn(Collections.emptyList());
+        when(bookingService.getAllBookings(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/v1/bookings")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(10));
 
-        verify(bookingService, times(1)).getAllBookings();
+        verify(bookingService).getAllBookings(argThat(pageable ->
+                pageable.getPageNumber() == 0 && pageable.getPageSize() == 10));
     }
 
     @Test
@@ -183,14 +200,61 @@ class BookingControllerTest {
     void getCoachBookings_ShouldUseAuthenticatedCoachId() throws Exception {
         // Given
         when(bookingService.getAuthenticatedCoachId()).thenReturn(3L);
-        when(bookingService.getBookingsForCoach(3L)).thenReturn(Collections.emptyList());
+        when(bookingService.getBookingsForCoach(eq(3L), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0));
 
         // When / Then
         mockMvc.perform(get("/api/v1/bookings/coach"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(10));
         verify(bookingService).getAuthenticatedCoachId();
-        verify(bookingService).getBookingsForCoach(3L);
+        verify(bookingService).getBookingsForCoach(eq(3L), isNull(), any(Pageable.class));
+    }
+
+    @Test
+    void getCoachBookings_WithSectionAndPaginationParams_ShouldDelegateToService() throws Exception {
+        CoachBookingDTO item = new CoachBookingDTO(
+                new BookingDTO(1L, LocalDate.now().plusDays(1), LocalTime.of(10, 0), LocalTime.of(12, 0),
+                        35.0, BookingType.TRAINING, BookingStatus.PENDING, null, 2L, null, 3L),
+                mock(UserDTO.class)
+        );
+        when(bookingService.getAuthenticatedCoachId()).thenReturn(3L);
+        when(bookingService.getBookingsForCoach(3L, "pending", PageRequest.of(1, 5)))
+                .thenReturn(new PageImpl<>(List.of(item), PageRequest.of(1, 5), 6));
+
+        mockMvc.perform(get("/api/v1/bookings/coach")
+                        .param("section", "pending")
+                        .param("page", "1")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.number").value(1))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.totalElements").value(6))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(bookingService).getBookingsForCoach(3L, "pending", PageRequest.of(1, 5));
+    }
+
+    @Test
+    void getCoachBookings_WithCompletedSection_ShouldDelegateToService() throws Exception {
+        when(bookingService.getAuthenticatedCoachId()).thenReturn(3L);
+        when(bookingService.getBookingsForCoach(3L, "completed", PageRequest.of(0, 10)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/v1/bookings/coach").param("section", "completed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.last").value(true));
+
+        verify(bookingService).getBookingsForCoach(3L, "completed", PageRequest.of(0, 10));
     }
 
     @Test
@@ -221,5 +285,44 @@ class BookingControllerTest {
         mockMvc.perform(get("/api/v1/bookings/courts/1/availability").param("date", "invalid"))
                 .andExpect(status().isBadRequest());
         verify(bookingService, never()).getReservedCourtSlots(anyLong(), any());
+    }
+
+    @Test
+    void evaluateBooking_WhenValidScore_ShouldReturnOkWithCoachBookingDTO() throws Exception {
+        BookingDTO evaluatedBooking = new BookingDTO(
+                1L, LocalDate.now().minusDays(1), LocalTime.of(10, 0), LocalTime.of(12, 0),
+                35.0, BookingType.TRAINING, BookingStatus.COMPLETED, "8", 2L, null, 3L
+        );
+        CoachBookingDTO responseDTO = new CoachBookingDTO(evaluatedBooking, mock(UserDTO.class));
+        when(bookingService.evaluateTraining(1L, 8)).thenReturn(responseDTO);
+
+        mockMvc.perform(patch("/api/v1/bookings/1/evaluation")
+                        .param("score", "8")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.id").value(1))
+                .andExpect(jsonPath("$.booking.score").value("8"));
+
+        verify(bookingService).evaluateTraining(1L, 8);
+    }
+
+    @Test
+    void evaluateBooking_WhenScoreParamMissing_ShouldReturn400() throws Exception {
+        mockMvc.perform(patch("/api/v1/bookings/1/evaluation")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+
+        verify(bookingService, never()).evaluateTraining(anyLong(), anyInt());
+    }
+
+    @Test
+    void evaluateBooking_WhenAlreadyEvaluated_ShouldReturn409() throws Exception {
+        when(bookingService.evaluateTraining(1L, 7))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "This training session has already been evaluated."));
+
+        mockMvc.perform(patch("/api/v1/bookings/1/evaluation")
+                        .param("score", "7")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isConflict());
     }
 }

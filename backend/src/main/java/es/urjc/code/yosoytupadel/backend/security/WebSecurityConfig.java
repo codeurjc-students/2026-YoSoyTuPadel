@@ -1,7 +1,7 @@
 package es.urjc.code.yosoytupadel.backend.security;
 
 import es.urjc.code.yosoytupadel.backend.security.jwt.JwtRequestFilter;
-
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -106,10 +106,12 @@ public class WebSecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/bookings/coach").hasRole("COACH")
                 .requestMatchers(HttpMethod.GET, "/api/v1/bookings/*").hasAnyRole("USER", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/bookings").hasRole("USER")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/bookings/*/evaluation").hasAnyRole("COACH", "ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/bookings/**").hasAnyRole("USER", "ADMIN", "COACH")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/bookings/**").hasRole("ADMIN")
 
                 // Users
+                .requestMatchers(HttpMethod.GET, "/api/v1/users/availability").permitAll()
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/users/*/racket/*").hasRole("USER")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/users/*/racket").hasRole("USER")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/users/*/skill-level").hasAnyRole("COACH", "ADMIN")
@@ -135,6 +137,14 @@ public class WebSecurityConfig {
 
         // Stateless session
         http.sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+
+        // Return 401 when unauthenticated/expired JWT and 403 only when authenticated without permissions
+        http.exceptionHandling(exception -> exception
+                .authenticationEntryPoint((request, response, authException) ->
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                        response.sendError(HttpServletResponse.SC_FORBIDDEN, "Forbidden"))
+        );
 
         // Add JWT Token filter
         http.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);

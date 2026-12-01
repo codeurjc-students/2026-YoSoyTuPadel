@@ -22,6 +22,9 @@ import { toast } from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import PadelBallField from '../../core/components/PadelBallField';
+import { InitialLevelingDialog } from '../components/InitialLevelingDialog';
+import { authService } from '../services/authService';
+import { RevealBlock } from '../../core/components/MotionPrimitives';
 
 type AuthMode = 'login' | 'register';
 
@@ -33,30 +36,53 @@ function AuthPage() {
   );
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
-  const [email, setEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [isTermsDialogOpen, setIsTermsDialogOpen] = useState(false);
+  const [isLevelingDialogOpen, setIsLevelingDialogOpen] = useState(false);
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const { login, register, isLoading, error, clearError } = useAuth();
   const navigate = useNavigate();
   const isRegistering = mode === 'register';
 
+
+  const currentEmail = isRegistering ? registerEmail : loginEmail;
+
+  const handleEmailChange = (value: string) => {
+      if (isRegistering) {
+          setRegisterEmail(value);
+      } else {
+          setLoginEmail(value);
+      }
+  };
+
+  const displayError = availabilityError ?? error;
+  const isBusy = isLoading || isCheckingAvailability;
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearError();
+    setAvailabilityError(null);
 
     if (isRegistering) {
-      const created = await register({ name, nickname, email, password });
-      if (created) {
-        setMode('login');
-        setPassword('');
-      }
-      return;
+        setIsCheckingAvailability(true);
+        try {
+            await authService.checkAvailability(registerEmail, nickname);
+            setIsLevelingDialogOpen(true);
+        } catch (err: unknown) {
+            setAvailabilityError(authService.getErrorMessage(err));
+        } finally {
+            setIsCheckingAvailability(false);
+        }
+        return;
     }
 
     try {
-      if (await login({ email, password })) {
+      if (await login({ email: loginEmail, password })) {
         void navigate('/', { replace: true });
       } else {
         setPassword('');
@@ -67,8 +93,36 @@ function AuthPage() {
     }
   };
 
+    const handleCompleteLeveling = async (
+        firstTimePlayer: boolean,
+        levelingAnswers?: number[],
+    ) => {
+        const created = await register({
+            name,
+            nickname,
+            email: registerEmail,
+            password,
+            firstTimePlayer,
+            levelingAnswers,
+        });
+        setIsLevelingDialogOpen(false);
+        if (created) {
+            setLoginEmail(registerEmail.trim());
+            setName('');
+            setNickname('');
+            setRegisterEmail('');
+            setPassword('');
+            setAcceptedTerms(false);
+            setShowPassword(false);
+            setMode('login');
+        }
+    };
+
   const changeMode = (nextMode: AuthMode) => {
     clearError();
+    setAvailabilityError(null);
+    setPassword('');
+    setShowPassword(false);
     setMode(nextMode);
   };
 
@@ -103,6 +157,7 @@ function AuthPage() {
             color: 'common.white',
           }}
         >
+         <RevealBlock delay={0.1} yOffset={100}>
           <Box
             component={Link}
             to="/"
@@ -151,9 +206,11 @@ function AuthPage() {
           <Typography sx={{ mt: 3, maxWidth: 390, color: 'grey.300', lineHeight: 1.8, fontSize: 15 }}>
             Reserva pistas, encuentra a tu entrenador ideal y prepárate para disfrutar cada punto.
           </Typography>
+         </RevealBlock>
         </Grid>
 
         <Grid size={{ xs: 12, md: 7 }}>
+          <RevealBlock delay={0.1} yOffset={100} sx={{ height: '100%' }}>
           <Paper
             elevation={0}
             sx={{
@@ -257,8 +314,8 @@ function AuthPage() {
                       placeholder="tu@email.com"
                       required
                       fullWidth
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      value={currentEmail}
+                      onChange={(event) => handleEmailChange(event.target.value)}
                     />
                     <TextField
                       id="auth-password"
@@ -335,31 +392,30 @@ function AuthPage() {
                         sx={{ alignItems: 'center', ml: 0 }}
                       />
                     )}
-
-                    {error && (
-                      <Typography role="alert" sx={{ borderRadius: 2, px: 2, py: 1.5, bgcolor: 'error.50', color: 'error.dark', fontSize: 13 }}>
-                        {error}
-                      </Typography>
-                    )}
-
+                      {displayError && (
+                          <Typography role="alert" sx={{ borderRadius: 2, px: 2, py: 1.5, bgcolor: 'error.50', color: 'error.dark', fontSize: 13 }}>
+                              {displayError}
+                          </Typography>
+                      )}
                     <Button
                       type="submit"
                       variant="contained"
-                      color="error"
-                      disabled={isLoading || (isRegistering && !acceptedTerms)}
+                      disabled={isBusy || (isRegistering && !acceptedTerms)}
                       fullWidth
                       sx={{
                         mt: 0.5,
                         py: 1.7,
                         borderRadius: 3,
+                        bgcolor: '#e60012',
                         fontWeight: 900,
-                        letterSpacing: 1,
+                        letterSpacing: 0.5,
+                        textTransform: 'none',
                         boxShadow: '0 10px 24px rgba(230,0,18,.22)',
-                        transition: 'transform .2s, box-shadow .2s',
-                        '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 14px 28px rgba(230,0,18,.3)' },
+                        transition: 'transform .2s, box-shadow .2s, background-color .2s',
+                        '&:hover': { bgcolor: '#c4000f', transform: 'translateY(-2px)', boxShadow: '0 14px 28px rgba(230,0,18,.3)' },
                       }}
                     >
-                      {isLoading ? 'Un momento…' : isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
+                        {isBusy ? 'Un momento…' : isRegistering ? 'Crear cuenta' : 'Iniciar sesión'}
                     </Button>
                   </Stack>
                 </Box>
@@ -377,6 +433,7 @@ function AuthPage() {
               </motion.div>
             </Box>
           </Paper>
+          </RevealBlock>
         </Grid>
       </Grid>
       <Dialog
@@ -385,8 +442,13 @@ function AuthPage() {
         aria-labelledby="terms-dialog-title"
         fullWidth
         maxWidth="sm"
+        slotProps={{
+           paper: {
+             sx: { borderRadius: 4, p: 0.5, m: { xs: 2, sm: 4 } },
+           },
+        }}
       >
-          <DialogTitle id="terms-dialog-title" sx={{ fontWeight: 800 }}>
+          <DialogTitle id="terms-dialog-title" sx={{ px: { xs: 2.5, sm: 3 }, pt: 2.5, pb: 1.5, fontWeight: 900 }}>
               Términos y Condiciones
           </DialogTitle>
           <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -444,7 +506,7 @@ function AuthPage() {
                       5. Nivel de Juego (Skill Level)
                   </Typography>
                   <Typography variant="body2" component="ul" color="text.secondary" sx={{ pl: 3, m: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                      <li>El sistema asigna un nivel de juego inicial en una escala del 1.0 al 5.0.</li>
+                      <li>El sistema asigna un nivel de juego inicial en una escala del 0.0 al 5.0.</li>
                       <li>Al participar en entrenamientos, aceptas que los Entrenadores evalúen tu rendimiento y puedan <strong>modificar tu nivel de juego</strong> en la plataforma para reflejar tu desempeño real.</li>
                   </Typography>
               </Box>
@@ -468,16 +530,30 @@ function AuthPage() {
                   </Typography>
               </Box>
           </DialogContent>
-        <DialogActions>
+          <DialogActions sx={{ px: { xs: 2.5, sm: 3 }, py: 2 }}>
             <Button
               onClick={() => setIsTermsDialogOpen(false)}
               variant="contained"
-              color="error"
+              sx={{
+                borderRadius: 3,
+                bgcolor: '#e60012',
+                boxShadow: '0 8px 20px rgba(230,0,18,.22)',
+                '&:hover': { bgcolor: '#c4000f' },
+                fontWeight: 800,
+                textTransform: 'none',
+                px: 3,
+              }}
             >
               Cerrar
             </Button>
           </DialogActions>
       </Dialog>
+        <InitialLevelingDialog
+            open={isLevelingDialogOpen}
+            isSubmitting={isLoading}
+            onCancel={() => setIsLevelingDialogOpen(false)}
+            onComplete={handleCompleteLeveling}
+        />
     </Box>
   );
 }

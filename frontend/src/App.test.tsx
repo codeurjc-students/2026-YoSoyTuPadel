@@ -21,6 +21,7 @@ vi.mock('./modules/rackets/pages/RacketsPage', () => ({ default: () => <h1>Racke
 vi.mock('./modules/admin/pages/AdminDashboardPage', () => ({ default: () => <h1>Admin Dashboard</h1> }));
 vi.mock('./modules/bookings/pages/MyBookingsPage', () => ({ default: () => <h1>My Bookings</h1> }));
 vi.mock('./modules/core/pages/ForbiddenPage', () => ({ default: () => <h1>403 - Forbidden</h1> }));
+vi.mock('./modules/core/pages/ServerErrorPage', () => ({ default: () => <h1>500 - Server Error</h1> }));
 vi.mock('./modules/core/pages/NotFoundPage', () => ({ default: () => <h1>404 - Not Found</h1> }));
 
 // Helper to configure the authentication state and render the initial route
@@ -84,5 +85,10 @@ describe('App Router and RoleGuard', () => {
     test('renders the 404 page for non-existent routes', () => {
         renderApp('/fake-route-that-does-not-exist');
         expect(screen.getByRole('heading', { name: '404 - Not Found' })).toBeInTheDocument();
+    });
+
+    test('renders the 500 page when navigating to /500', () => {
+        renderApp('/500');
+        expect(screen.getByRole('heading', { name: '500 - Server Error' })).toBeInTheDocument();
     });
 });

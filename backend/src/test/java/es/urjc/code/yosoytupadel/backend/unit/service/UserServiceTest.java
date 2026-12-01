@@ -1,16 +1,12 @@
 package es.urjc.code.yosoytupadel.backend.unit.service;
 
-import es.urjc.code.yosoytupadel.backend.dto.CoachDTO;
-import es.urjc.code.yosoytupadel.backend.dto.CoachCreateDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserUpdateDTO;
-import es.urjc.code.yosoytupadel.backend.dto.UserMapper;
+import es.urjc.code.yosoytupadel.backend.dto.*;
 import es.urjc.code.yosoytupadel.backend.entities.Racket;
 import es.urjc.code.yosoytupadel.backend.entities.User;
 import es.urjc.code.yosoytupadel.backend.entities.UserRole;
+import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.RacketRepository;
 import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
-import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,17 +14,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,7 +49,7 @@ class UserServiceTest {
     private BookingRepository bookingRepository;
 
     @Mock
-    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private UserService userService;
@@ -67,7 +66,7 @@ class UserServiceTest {
         coach.setId(1L);
         coach.setName("Entrenador Pepe");
         coach.setRole(UserRole.COACH);
-        coach.setSkillLevel(9.5);
+        coach.setSkillLevel(3.0);
 
         student = new User();
         student.setId(2L);
@@ -83,16 +82,54 @@ class UserServiceTest {
     }
 
     @Test
-    void getAllCoachs_ShouldReturnListOfCoachDTOs() {
-        List<User> coaches = Arrays.asList(coach);
-        when(userRepository.findByRole(UserRole.COACH)).thenReturn(coaches);
+    void getAllUsers_ShouldReturnFilteredPage() {
+        var pageable = PageRequest.of(0, 10);
+        List<User> users = List.of(student);
+        when(userRepository.findAllByRole(UserRole.USER, pageable))
+                .thenReturn(new PageImpl<>(users, pageable, users.size()));
+        when(userMapper.toDTO(student)).thenReturn(studentDTO);
+
+        Page<UserDTO> result = userService.getAllUsers(UserRole.USER, pageable);
+
+        assertThat(result.getContent()).containsExactly(studentDTO);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAllByRole(UserRole.USER, pageable);
+    }
+
+    @Test
+    void getAllUsers_WhenRoleIsNull_ShouldReturnUnfilteredPage() {
+        var pageable = PageRequest.of(0, 10);
+        List<User> users = List.of(student, coach);
+        UserDTO coachUserDTO = mock(UserDTO.class);
+        when(userRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(users, pageable, users.size()));
+        when(userMapper.toDTO(student)).thenReturn(studentDTO);
+        when(userMapper.toDTO(coach)).thenReturn(coachUserDTO);
+
+        var result = userService.getAllUsers(null, pageable);
+
+        assertThat(result.getContent()).containsExactly(studentDTO, coachUserDTO);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAll(pageable);
+        verify(userRepository, never()).findAllByRole(any(), any(Pageable.class));
+    }
+
+    @Test
+    void getCoachs_ShouldReturnPagedCoachDtos() {
+        var pageable = PageRequest.of(0, 9);
+        List<User> coaches = List.of(coach);
+        when(userRepository.findAllByRole(UserRole.COACH, pageable))
+                .thenReturn(new PageImpl<>(coaches, pageable, coaches.size()));
         when(userMapper.toCoachDTO(coach)).thenReturn(coachDTO);
 
-        Collection<CoachDTO> result = userService.getAllCoachs();
+        var result = userService.getCoachs(pageable);
 
-        assertThat(result).hasSize(1);
-        assertThat(result.iterator().next().name()).isEqualTo("Entrenador Pepe");
-        verify(userRepository, times(1)).findByRole(UserRole.COACH);
+        assertThat(result.getContent()).containsExactly(coachDTO);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(userRepository).findAllByRole(UserRole.COACH, pageable);
     }
 
     @Test
@@ -143,7 +180,7 @@ class UserServiceTest {
         // We verified that the stock was deducted and the usage was reset
         assertThat(racket.getStock()).isEqualTo(4);
         assertThat(student.getRacket()).isEqualTo(racket);
-        assertThat(student.getRacketUsages()).isEqualTo(0);
+        assertThat(student.getRacketUsages()).isZero();
 
         assertThat(result).isEqualTo(studentDTO);
     }
@@ -283,20 +320,37 @@ class UserServiceTest {
     }
 
     @Test
-    void updateSkillLevel_ShouldClampLevelToUpperAndLowerBounds() {
+    void updateSkillLevel_ShouldClampLevelToUpperAndLowerBoundsAndRound() {
         // Given
+        student.setSkillLevel(1.20);
         when(userRepository.findById(2L)).thenReturn(Optional.of(student));
         when(userRepository.save(student)).thenReturn(student);
         when(userMapper.toDTO(student)).thenReturn(studentDTO);
 
-        // When
+        // When & Then: Rounding avoids floating-point artifacts (1.20 + 0.19 = 1.39)
+        userService.updateSkillLevel(2L, 0.19);
+        assertThat(student.getSkillLevel()).isEqualTo(1.39);
+
+        // Upper bound clamp
         userService.updateSkillLevel(2L, 10.0);
         assertThat(student.getSkillLevel()).isEqualTo(5.0);
-        userService.updateSkillLevel(2L, -10.0);
 
-        // Then
-        assertThat(student.getSkillLevel()).isEqualTo(1.0);
-        verify(userRepository, times(2)).save(student);
+        // Lower bound clamp (0.0)
+        userService.updateSkillLevel(2L, -10.0);
+        assertThat(student.getSkillLevel()).isEqualTo(0.0);
+
+        verify(userRepository, times(3)).save(student);
+    }
+
+    @Test
+    void updateSkillLevel_WhenTargetIsCoach_ShouldThrowForbidden() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(coach));
+
+        assertThatThrownBy(() -> userService.updateSkillLevel(1L, 0.20))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Coach certification level");
+
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -341,6 +395,7 @@ class UserServiceTest {
         User newUser = new User();
         when(studentDTO.email()).thenReturn("new@example.com");
         when(studentDTO.password()).thenReturn("password");
+        when(studentDTO.firstTimePlayer()).thenReturn(null);
         when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
         when(userMapper.toDomain(studentDTO)).thenReturn(newUser);
         when(passwordEncoder.encode("password")).thenReturn("encoded");
@@ -353,6 +408,7 @@ class UserServiceTest {
         // Then
         assertThat(result).isEqualTo(studentDTO);
         assertThat(newUser.getSkillLevel()).isEqualTo(1.0);
+        assertThat(newUser.getBaseLevel()).isEqualTo(1.0);
         assertThat(newUser.getRole()).isEqualTo(UserRole.USER);
         assertThat(newUser.getEncodedPassword()).isEqualTo("encoded");
         verify(userRepository).save(newUser);
@@ -500,25 +556,6 @@ class UserServiceTest {
     }
 
     @Test
-    void updateUser_WhenEmailAlreadyInUseByAnotherUser_ShouldThrowConflict() {
-        // Given
-        UserUpdateDTO updateDTO = mock(UserUpdateDTO.class);
-        when(updateDTO.email()).thenReturn("other@example.com");
-
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-
-        User anotherUser = new User();
-        anotherUser.setId(99L);
-        anotherUser.setEmail("other@example.com");
-        when(userRepository.findByEmail("other@example.com")).thenReturn(Optional.of(anotherUser));
-
-        // When / Then
-        assertThatThrownBy(() -> userService.updateUser(2L, updateDTO))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Email is already in use.");
-    }
-
-    @Test
     void deleteUserImage_ShouldSetDefaultImageAndSave() {
         // Given
         // Configure the user to simulate missing or existing image
@@ -534,5 +571,89 @@ class UserServiceTest {
 
         // Verify that a default image has been assigned
         assertThat(student.getProfilePicture()).isNotNull();
+    }
+
+    @Test
+    void createUser_WhenFirstTimePlayer_ShouldSetSkillLevelToZero() {
+        // Given
+        UserDTO registerDTO = new UserDTO(
+                null, "Nuevo Jugador", "nuevo", "debutante@example.com", "password",
+                null, null, null, null, null, null, true, null
+        );
+        User newUser = new User();
+        when(userRepository.existsByEmail("debutante@example.com")).thenReturn(false);
+        when(userMapper.toDomain(registerDTO)).thenReturn(newUser);
+        when(passwordEncoder.encode("password")).thenReturn("encoded");
+        when(userRepository.save(newUser)).thenReturn(newUser);
+        when(userMapper.toDTO(newUser)).thenReturn(studentDTO);
+
+        // When
+        UserDTO result = userService.createUser(registerDTO);
+
+        // Then
+        assertThat(result).isEqualTo(studentDTO);
+        assertThat(newUser.getSkillLevel()).isZero();
+        assertThat(newUser.getBaseLevel()).isZero();
+        verify(userRepository).save(newUser);
+    }
+
+    @Test
+    void createUser_WhenExperiencedPlayerWithAnswers_ShouldCalculateInitialSkillLevel() {
+        // Given: suma = 2 + 3 + 2 + 1 + 2 = 10 -> 0.25 + (10 * 0.20) = 2.25
+        UserDTO registerDTO = new UserDTO(
+                null, "Jugador Medio", "medio", "medio@example.com", "password",
+                null, null, null, null, null, null, false, List.of(2, 3, 2, 1, 2)
+        );
+        User newUser = new User();
+        when(userRepository.existsByEmail("medio@example.com")).thenReturn(false);
+        when(userMapper.toDomain(registerDTO)).thenReturn(newUser);
+        when(passwordEncoder.encode("password")).thenReturn("encoded");
+        when(userRepository.save(newUser)).thenReturn(newUser);
+        when(userMapper.toDTO(newUser)).thenReturn(studentDTO);
+
+        // When
+        UserDTO result = userService.createUser(registerDTO);
+
+        // Then
+        assertThat(result).isEqualTo(studentDTO);
+        assertThat(newUser.getSkillLevel()).isEqualTo(2.25);
+        assertThat(newUser.getBaseLevel()).isEqualTo(2.25);
+        verify(userRepository).save(newUser);
+    }
+
+    @Test
+    void createUser_WhenAnswersCountIsInvalid_ShouldThrowBadRequest() {
+        // Given
+        UserDTO invalidDTO = new UserDTO(
+                null, "Jugador", "jug", "invalid@example.com", "password",
+                null, null, null, null, null, null, false, List.of(1, 2, 3)
+        );
+        when(userRepository.existsByEmail("invalid@example.com")).thenReturn(false);
+        when(userMapper.toDomain(invalidDTO)).thenReturn(new User());
+        when(passwordEncoder.encode("password")).thenReturn("encoded");
+
+        // When / Then
+        assertThatThrownBy(() -> userService.createUser(invalidDTO))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("exactly 5 answers");
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void createUser_WhenAnswerScoreOutOfRange_ShouldThrowBadRequest() {
+        // Given
+        UserDTO invalidScoreDTO = new UserDTO(
+                null, "Jugador", "jug", "outofrange@example.com", "password",
+                null, null, null, null, null, null, false, List.of(1, 2, 5, 2, 1)
+        );
+        when(userRepository.existsByEmail("outofrange@example.com")).thenReturn(false);
+        when(userMapper.toDomain(invalidScoreDTO)).thenReturn(new User());
+        when(passwordEncoder.encode("password")).thenReturn("encoded");
+
+        // When / Then
+        assertThatThrownBy(() -> userService.createUser(invalidScoreDTO))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("between 0 and 4");
+        verify(userRepository, never()).save(any());
     }
 }

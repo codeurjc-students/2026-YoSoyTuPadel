@@ -37,6 +37,57 @@ export interface CoachBookingDTO {
   coachId: number;
 }
 
+export interface CoachEvaluatedBookingDTO {
+  booking: {
+    id: number;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    bookingPrice: number | null;
+    type: 'TRAINING';
+    status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
+    score: string | null;
+    userId: number;
+    courtId: number | null;
+    coachId: number | null;
+  };
+  client: {
+    id: number;
+    name: string | null;
+    nickname: string | null;
+    skillLevel?: number | null;
+  };
+}
+
+export interface CoachBookingItem {
+  booking: {
+    id: number;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    bookingPrice: number | null;
+    status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
+    score?: string | null;
+  };
+  client: {
+    id: number;
+    name: string | null;
+    nickname: string | null;
+    skillLevel?: number | null;
+  };
+}
+
+export interface CoachBookingPage {
+  content: CoachBookingItem[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+}
+
+export type CoachBookingSection = 'pending' | 'completed';
+
 export const coachService = {
   async createCoach(data: CoachCreateDetails, image: File | null): Promise<AuthUser> {
     const formData = new FormData();
@@ -57,7 +108,7 @@ export const coachService = {
     return api.getUri({ url: `/api/v1/users/coaches/${coachId}/image` });
   },
 
-  async getCoaches(page = 0, size = 10, signal?: AbortSignal): Promise<CoachPage> {
+  async getCoaches(page = 0, size = 9, signal?: AbortSignal): Promise<CoachPage> {
     const { data } = await api.get<CoachPage>('/api/v1/users/coaches', {
       params: { page, size },
       signal,
@@ -95,6 +146,28 @@ export const coachService = {
       bookingPrice: null,
       type: 'TRAINING',
       status: 'PENDING',
+    });
+    return data;
+  },
+
+  async evaluateTraining(bookingId: number, score: number): Promise<CoachEvaluatedBookingDTO> {
+    const { data } = await api.patch<CoachEvaluatedBookingDTO>(
+        `/api/v1/bookings/${bookingId}/evaluation`,
+        null,
+        { params: { score } },
+    );
+    return data;
+  },
+
+  async getCoachBookings(
+      section: CoachBookingSection,
+      page = 0,
+      size = 10,
+      signal?: AbortSignal,
+  ): Promise<CoachBookingPage> {
+    const { data } = await api.get<CoachBookingPage>('/api/v1/bookings/coach', {
+      params: { section, page, size },
+      signal,
     });
     return data;
   },

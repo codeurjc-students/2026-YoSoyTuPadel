@@ -2,6 +2,7 @@ package es.urjc.code.yosoytupadel.backend.system.e2e.api;
 
 import es.urjc.code.yosoytupadel.backend.BaseIntegrationTest;
 import es.urjc.code.yosoytupadel.backend.entities.*;
+import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.CourtRepository;
 import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
 import io.restassured.RestAssured;
@@ -17,10 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.hasItems;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.*;
 
 @SpringBootTest (webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -28,6 +26,9 @@ class CourtServerSystemTest extends BaseIntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private BookingRepository bookingRepository;
 
     @Autowired
     private CourtRepository courtRepository;
@@ -46,6 +47,7 @@ class CourtServerSystemTest extends BaseIntegrationTest {
         RestAssured.baseURI = "https://localhost";
         RestAssured.useRelaxedHTTPSValidation();
 
+        bookingRepository.deleteAll();
         courtRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -76,7 +78,11 @@ class CourtServerSystemTest extends BaseIntegrationTest {
                 .body("content[0].latitude", is(40.453f))
                 .body("content[0].longitude", is(-3.588f))
                 .body("content[1].latitude", nullValue())
-                .body("content[1].longitude", nullValue());
+                .body("content[1].longitude", nullValue())
+                .body("totalElements", is(2))
+                .body("totalPages", is(1))
+                .body("last", is(true))
+                .body("size", is(9));
     }
 
     @Test

@@ -3,6 +3,7 @@ package es.urjc.code.yosoytupadel.backend.security.jwt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -54,6 +55,12 @@ public class UserLoginService {
 	}
 
 	public ResponseEntity<AuthResponse> refresh(HttpServletResponse response, String refreshToken) {
+		if (refreshToken == null || refreshToken.isBlank()) {
+			AuthResponse loginResponse = new AuthResponse(AuthResponse.Status.FAILURE,
+					"Refresh token is missing");
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(loginResponse);
+		}
+
 		try {
 			var claims = jwtTokenProvider.validateToken(refreshToken);
 			UserDetails user = userDetailsService.loadUserByUsername(claims.getSubject());
@@ -66,10 +73,10 @@ public class UserLoginService {
 			return ResponseEntity.ok().body(loginResponse);
 
 		} catch (Exception e) {
-			log.error("Error while processing refresh token", e);
+			log.debug("Invalid or expired refresh token: {}", e.getMessage());
 			AuthResponse loginResponse = new AuthResponse(AuthResponse.Status.FAILURE,
 					"Failure while processing refresh token");
-			return ResponseEntity.ok().body(loginResponse);
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(loginResponse);
 		}
 	}
 
@@ -94,6 +101,7 @@ public class UserLoginService {
 		Cookie cookie = new Cookie(type.cookieName, "");
 		cookie.setMaxAge(0);
 		cookie.setHttpOnly(true);
+		cookie.setSecure(true);
 		cookie.setPath("/");
 		return cookie;
 	}

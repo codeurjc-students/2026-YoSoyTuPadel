@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../service/api';
-import { authService } from '../../auth/services/authService';
+import { authService, type AuthUser, type UserPage } from '../../auth/services/authService';
 import { courtService } from '../../courts/services/courtService';
 import AdminDashboardPage from './AdminDashboardPage';
 
@@ -16,7 +16,10 @@ vi.mock('../../../service/api', () => ({
 
 vi.mock('../../auth/services/authService', () => ({
   authService: {
+    getUsersPage: vi.fn(),
+    getUserById: vi.fn(),
     updateUser: vi.fn(),
+    deleteUserImage: vi.fn(),
     getErrorMessage: vi.fn(() => 'Administration request failed'),
   },
 }));
@@ -27,30 +30,78 @@ vi.mock('../../courts/services/courtService', () => ({
   },
 }));
 
-const users = [
-  {
-    id: 1,
-    name: 'Client One',
-    nickname: 'client',
-    email: 'client@example.com',
-    role: 'USER',
-    sessionPrice: null,
-  },
-  {
-    id: 2,
-    name: 'Coach One',
-    nickname: 'coach',
-    email: 'coach@example.com',
-    role: 'ROLE_COACH',
-    sessionPrice: 35,
-  },
-];
+const clientUser: AuthUser = {
+  id: 1,
+  name: 'Client One',
+  nickname: 'client',
+  email: 'client@example.com',
+  role: 'USER',
+  sessionPrice: null,
+  skillLevel: 2.0,
+};
 
-function mockDashboardRequests() {
-  vi.mocked(api.get)
-    .mockResolvedValueOnce({ data: users })
-    .mockResolvedValueOnce({ data: [] })
-    .mockResolvedValueOnce({ data: users });
+const coachUser: AuthUser = {
+  id: 2,
+  name: 'Coach One',
+  nickname: 'coach',
+  email: 'coach@example.com',
+  role: 'ROLE_COACH',
+  sessionPrice: 35,
+  skillLevel: 2,
+};
+
+function createUserPage(
+    content: AuthUser[],
+    {
+      number = 0,
+      size = 10,
+      totalElements = content.length,
+      last = true,
+    }: { number?: number; size?: number; totalElements?: number; last?: boolean } = {},
+): UserPage {
+  return {
+    content,
+    number,
+    size,
+    totalElements,
+    totalPages: Math.max(1, Math.ceil(totalElements / size)),
+    last,
+  };
+}
+
+function createBookingPage<T>(
+    content: T[],
+    {
+      number = 0,
+      size = 10,
+      totalElements = content.length,
+      last = true,
+    }: { number?: number; size?: number; totalElements?: number; last?: boolean } = {},
+) {
+  return {
+    content,
+    number,
+    size,
+    totalElements,
+    totalPages: Math.max(1, Math.ceil(totalElements / size)),
+    last,
+  };
+}
+
+function mockDashboardRequests(
+    clientsPage: UserPage = createUserPage([clientUser]),
+    coachesPage: UserPage = createUserPage([coachUser]),
+    bookings: unknown[] = [],
+) {
+  vi.mocked(authService.getUsersPage).mockImplementation(async (_page, _size, role) => (
+      role === 'COACH' ? coachesPage : clientsPage
+  ));
+  vi.mocked(authService.getUserById).mockImplementation(async (id) => (
+      id === coachUser.id ? coachUser : clientUser
+  ));
+  vi.mocked(api.get).mockResolvedValue({
+    data: createBookingPage(bookings),
+  });
 }
 
 describe('AdminDashboardPage', () => {
@@ -69,6 +120,13 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByRole('tab', { name: 'Clientes (1)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Entrenadores (1)' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Reservas' })).toBeInTheDocument();
+
+    expect(authService.getUsersPage).toHaveBeenCalledWith(0, 10, 'USER', expect.any(AbortSignal));
+    expect(authService.getUsersPage).toHaveBeenCalledWith(0, 10, 'COACH', expect.any(AbortSignal));
+    expect(api.get).toHaveBeenCalledWith('/api/v1/bookings', {
+      params: { page: 0, size: 10 },
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it('renders coaches when the coach management tab is selected', async () => {
@@ -78,8 +136,56 @@ describe('AdminDashboardPage', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Entrenadores (1)' }));
 
-    expect(screen.getByText('Coach One')).toBeInTheDocument();
+    expect(await screen.findByText('Coach One')).toBeInTheDocument();
     expect(screen.getByText('Entrenador')).toBeInTheDocument();
+  });
+
+  it('loads additional pages of clients when clicking Más resultados', async () => {
+    const firstPageClients: AuthUser[] = Array.from({ length: 10 }, (_, index) => ({
+      id: 10 + index,
+      name: `Client ${index + 1}`,
+      nickname: `client${index + 1}`,
+      email: `client${index + 1}@example.com`,
+      role: 'USER',
+      sessionPrice: null,
+      skillLevel: 1.5,
+    }));
+    const secondPageClients: AuthUser[] = [
+      {
+        id: 20,
+        name: 'Client 11',
+        nickname: 'client11',
+        email: 'client11@example.com',
+        role: 'USER',
+        sessionPrice: null,
+        skillLevel: 1.5,
+      },
+    ];
+
+    vi.mocked(authService.getUsersPage).mockImplementation(async (page = 0, _size = 10, role) => {
+      if (role === 'COACH') {
+        return createUserPage([coachUser]);
+      }
+      if (page === 0) {
+        return createUserPage(firstPageClients, { number: 0, size: 10, totalElements: 11, last: false });
+      }
+      return createUserPage(secondPageClients, { number: 1, size: 10, totalElements: 11, last: true });
+    });
+    vi.mocked(api.get).mockResolvedValue({ data: createBookingPage([]) });
+
+    render(<AdminDashboardPage />);
+
+    expect(await screen.findByRole('tab', { name: 'Clientes (11)' })).toBeInTheDocument();
+    expect(screen.getByText('Client 10')).toBeInTheDocument();
+    expect(screen.queryByText('Client 11')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más resultados' }));
+
+    expect(await screen.findByText('Client 11')).toBeInTheDocument();
+    expect(authService.getUsersPage).toHaveBeenLastCalledWith(1, 10, 'USER');
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Más resultados' })).not.toBeInTheDocument();
+    });
   });
 
   it('edits a user only after changing data and confirming the action', async () => {
@@ -122,7 +228,9 @@ describe('AdminDashboardPage', () => {
 
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/v1/users/1'));
     expect(await screen.findByText('Usuario eliminado con éxito.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByText('Client One')).not.toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Clientes (0)' })).toBeInTheDocument();
   });
 
   it('renders booking management data and supports cancellation', async () => {
@@ -138,10 +246,11 @@ describe('AdminDashboardPage', () => {
       courtId: 4,
       coachId: null,
     };
-    vi.mocked(api.get)
-      .mockResolvedValueOnce({ data: users })
-      .mockResolvedValueOnce({ data: [booking] })
-      .mockResolvedValueOnce({ data: users });
+    mockDashboardRequests(
+        createUserPage([clientUser]),
+        createUserPage([coachUser]),
+        [booking],
+    );
     vi.mocked(courtService.getCourtById).mockResolvedValue({
       id: 4,
       name: 'Central court',
@@ -156,6 +265,7 @@ describe('AdminDashboardPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Reservas' }));
 
     expect(await screen.findByText('Pista: Central court')).toBeInTheDocument();
+    expect(screen.getByText('Usuario: Client One')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
 

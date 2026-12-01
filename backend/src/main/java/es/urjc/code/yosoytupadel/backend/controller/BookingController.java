@@ -13,6 +13,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,20 +31,20 @@ public class BookingController {
     @Autowired
     private BookingService bookingService;
 
-    @Operation(summary = "Get all bookings (Admin only)")
+    @Operation(summary = "Get paginated bookings (Admin only)")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Found all bookings", content = { @Content(mediaType = "application/json") }),
+            @ApiResponse(responseCode = "200", description = "Found bookings", content = { @Content(mediaType = "application/json") }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
             @ApiResponse(responseCode = "403", description = "Forbidden - Admin rights required", content = @Content)
     })
     @ResponseStatus(HttpStatus.OK)
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("")
-    public Collection<BookingDTO> getAllBookings() {
-        return bookingService.getAllBookings();
+    public Page<BookingDTO> getAllBookings(@PageableDefault(size = 10, sort = {"bookingDate", "startTime"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return bookingService.getAllBookings(pageable);
     }
 
-    @Operation(summary = "Get all bookings for the authenticated coach")
+    @Operation(summary = "Get paginated bookings for the authenticated coach")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Found coach bookings", content = { @Content(mediaType = "application/json") }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
@@ -49,10 +53,11 @@ public class BookingController {
     @ResponseStatus(HttpStatus.OK)
     @PreAuthorize("hasRole('COACH')")
     @GetMapping("/coach")
-    public Collection<CoachBookingDTO> getCoachBookings() {
-        return bookingService.getBookingsForCoach(
-                bookingService.getAuthenticatedCoachId()
-        );
+    public Page<CoachBookingDTO> getCoachBookings(
+            @RequestParam(required = false) String section,
+            @PageableDefault(size = 10) Pageable pageable
+    ) {
+        return bookingService.getBookingsForCoach(bookingService.getAuthenticatedCoachId(), section, pageable);
     }
 
     @Operation(summary = "Get reserved time slots for a specific court on a given date")
@@ -152,5 +157,24 @@ public class BookingController {
     @DeleteMapping("/{id}")
     public BookingDTO deleteBooking(@PathVariable long id) {
         return bookingService.deleteBooking(id);
+    }
+
+    @Operation(summary = "Evaluate a training booking and update the student's skill level")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Training evaluated successfully", content = { @Content(mediaType = "application/json", schema = @Schema(implementation = CoachBookingDTO.class)) }),
+            @ApiResponse(responseCode = "400", description = "Invalid score or booking cannot be evaluated", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Forbidden - Assigned coach required", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Booking not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Training already evaluated", content = @Content)
+    })
+    @ResponseStatus(HttpStatus.OK)
+    @PreAuthorize("hasRole('ADMIN') or @bookingService.isCoachForBooking(#id)")
+    @PatchMapping("/{id}/evaluation")
+    public CoachBookingDTO evaluateBooking(
+            @PathVariable long id,
+            @RequestParam int score
+    ) {
+        return bookingService.evaluateTraining(id, score);
     }
 }

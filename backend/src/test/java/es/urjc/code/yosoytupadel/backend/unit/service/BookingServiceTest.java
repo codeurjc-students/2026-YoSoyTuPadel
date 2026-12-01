@@ -1,7 +1,6 @@
 package es.urjc.code.yosoytupadel.backend.unit.service;
 
-import es.urjc.code.yosoytupadel.backend.dto.BookingDTO;
-import es.urjc.code.yosoytupadel.backend.dto.BookingMapper;
+import es.urjc.code.yosoytupadel.backend.dto.*;
 import es.urjc.code.yosoytupadel.backend.entities.*;
 import es.urjc.code.yosoytupadel.backend.repository.BookingRepository;
 import es.urjc.code.yosoytupadel.backend.repository.CourtRepository;
@@ -14,12 +13,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Arrays;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -74,17 +76,19 @@ class BookingServiceTest {
     }
 
     @Test
-    void getAllBookings_ShouldReturnList() {
-        List<Booking> bookings = Arrays.asList(booking1);
-        List<BookingDTO> dtos = Arrays.asList(bookingDTO1);
+    void getAllBookings_ShouldReturnPage() {
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
+        when(bookingRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
 
-        when(bookingRepository.findAll()).thenReturn(bookings);
-        when(mapper.toDTOs(bookings)).thenReturn(dtos);
+        Page<BookingDTO> result = bookingService.getAllBookings(pageable);
 
-        Collection<BookingDTO> result = bookingService.getAllBookings();
-
-        assertThat(result).hasSize(1);
-        verify(bookingRepository, times(1)).findAll();
+        assertThat(result.getContent()).containsExactly(bookingDTO1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findAll(pageable);
     }
 
     @Test
@@ -365,17 +369,19 @@ class BookingServiceTest {
     }
 
     @Test
-    void getAllBookingsByUserId_ShouldReturnList() {
-        List<Booking> bookings = Arrays.asList(booking1);
-        List<BookingDTO> dtos = Arrays.asList(bookingDTO1);
+    void getAllBookingsByUserId_ShouldReturnPage() {
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
+        when(bookingRepository.findByUserId(2L, pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
 
-        when(bookingRepository.findByUserId(2L)).thenReturn(bookings);
-        when(mapper.toDTOs(bookings)).thenReturn(dtos);
+        Page<BookingDTO> result = bookingService.getAllBookingsByUserId(2L, pageable);
 
-        Collection<BookingDTO> result = bookingService.getAllBookingsByUserId(2L);
-
-        assertThat(result).hasSize(1);
-        verify(bookingRepository, times(1)).findByUserId(2L);
+        assertThat(result.getContent()).containsExactly(bookingDTO1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findByUserId(2L, pageable);
     }
 
     @Test
@@ -384,17 +390,21 @@ class BookingServiceTest {
         client.setId(5L);
         booking1.setUser(client);
 
-        List<Booking> bookings = Arrays.asList(booking1);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
         es.urjc.code.yosoytupadel.backend.dto.UserDTO clientDto = mock(es.urjc.code.yosoytupadel.backend.dto.UserDTO.class);
 
-        when(bookingRepository.findByCoachId(3L)).thenReturn(bookings);
+        when(bookingRepository.findByCoachId(3L, pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
         when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
         when(userService.getUserById(5L)).thenReturn(Optional.of(clientDto));
 
-        Collection<es.urjc.code.yosoytupadel.backend.dto.CoachBookingDTO> result = bookingService.getBookingsForCoach(3L);
+        Page<CoachBookingDTO> result = bookingService.getBookingsForCoach(3L, null, pageable);
 
-        assertThat(result).hasSize(1);
-        verify(bookingRepository, times(1)).findByCoachId(3L);
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findByCoachId(3L, pageable);
     }
 
     @Test
@@ -403,12 +413,14 @@ class BookingServiceTest {
         client.setId(5L);
         booking1.setUser(client);
 
-        List<Booking> bookings = Arrays.asList(booking1);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
 
-        when(bookingRepository.findByCoachId(3L)).thenReturn(bookings);
+        when(bookingRepository.findByCoachId(3L, pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
         when(userService.getUserById(5L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> bookingService.getBookingsForCoach(3L))
+        assertThatThrownBy(() -> bookingService.getBookingsForCoach(3L, null, pageable))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Client not found");
     }
@@ -421,7 +433,7 @@ class BookingServiceTest {
         Optional<BookingDTO> result = bookingService.getBookingById(1L);
 
         assertThat(result).isPresent();
-        assertThat(result.get()).isEqualTo(bookingDTO1);
+        assertThat(result).contains(bookingDTO1);
     }
 
     @Test
@@ -436,29 +448,37 @@ class BookingServiceTest {
     }
 
     @Test
-    void getMatchBookingsByUserId_ShouldReturnList() {
-        List<Booking> bookings = Arrays.asList(booking1);
-        List<BookingDTO> dtos = Arrays.asList(bookingDTO1);
+    void getMatchBookingsByUserId_ShouldReturnPage() {
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
 
-        when(bookingRepository.findByUserIdAndType(2L, BookingType.MATCH)).thenReturn(bookings);
-        when(mapper.toDTOs(bookings)).thenReturn(dtos);
+        when(bookingRepository.findByUserIdAndType(2L, BookingType.MATCH, pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
 
-        Collection<BookingDTO> result = bookingService.getMatchBookingsByUserId(2L);
+        Page<BookingDTO> result = bookingService.getMatchBookingsByUserId(2L, pageable);
 
-        assertThat(result).hasSize(1);
+        assertThat(result.getContent()).containsExactly(bookingDTO1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findByUserIdAndType(2L, BookingType.MATCH, pageable);
     }
 
     @Test
-    void getTrainingBookingsByUserId_ShouldReturnList() {
-        List<Booking> bookings = Arrays.asList(booking1);
-        List<BookingDTO> dtos = Arrays.asList(bookingDTO1);
+    void getTrainingBookingsByUserId_ShouldReturnPage() {
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = Collections.singletonList(booking1);
 
-        when(bookingRepository.findByUserIdAndType(2L, BookingType.TRAINING)).thenReturn(bookings);
-        when(mapper.toDTOs(bookings)).thenReturn(dtos);
+        when(bookingRepository.findByUserIdAndType(2L, BookingType.TRAINING, pageable))
+                .thenReturn(new PageImpl<>(bookings, pageable, bookings.size()));
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
 
-        Collection<BookingDTO> result = bookingService.getTrainingBookingsByUserId(2L);
+        Page<BookingDTO> result = bookingService.getTrainingBookingsByUserId(2L, pageable);
 
-        assertThat(result).hasSize(1);
+        assertThat(result.getContent()).containsExactly(bookingDTO1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findByUserIdAndType(2L, BookingType.TRAINING, pageable);
     }
 
     @Test
@@ -506,5 +526,271 @@ class BookingServiceTest {
         bookingService.createBooking(bookingDTO1);
 
         assertThat(booking1.getBookingPrice()).isEqualTo(0.0);
+    }
+
+    @Test
+    void evaluateTraining_WhenScoreAboveFiveAndLowSkill_ShouldApplyLargerIncrease() {
+        User student = new User();
+        student.setId(2L);
+        student.setSkillLevel(1.0);
+
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.COMPLETED);
+        booking1.setUser(student);
+        booking1.setScore(null);
+
+        UserDTO updatedStudentDTO = mock(UserDTO.class);
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+        when(userService.updateSkillLevel(2L, 0.40)).thenReturn(updatedStudentDTO);
+        when(bookingRepository.save(booking1)).thenReturn(booking1);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+
+        CoachBookingDTO result = bookingService.evaluateTraining(1L, 10);
+
+        assertThat(result.booking()).isEqualTo(bookingDTO1);
+        assertThat(result.client()).isEqualTo(updatedStudentDTO);
+        assertThat(booking1.getScore()).isEqualTo("10");
+        verify(userService).updateSkillLevel(2L, 0.40);
+    }
+
+    @Test
+    void evaluateTraining_WhenScoreAboveFiveAndHighSkill_ShouldApplySmallerIncrease() {
+        User student = new User();
+        student.setId(2L);
+        student.setSkillLevel(4.5);
+
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.COMPLETED);
+        booking1.setUser(student);
+
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+        UserDTO updatedStudentDTO = mock(UserDTO.class);
+        when(userService.updateSkillLevel(2L, 0.05)).thenReturn(updatedStudentDTO);
+        when(bookingRepository.save(booking1)).thenReturn(booking1);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+
+        bookingService.evaluateTraining(1L, 10);
+
+        assertThat(booking1.getScore()).isEqualTo("10");
+        verify(userService).updateSkillLevel(2L, 0.05);
+    }
+
+    @Test
+    void evaluateTraining_WhenScoreBelowFive_ShouldApplyAsymmetricDecrease() {
+        User highStudent = new User();
+        highStudent.setId(2L);
+        highStudent.setSkillLevel(4.5);
+
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.COMPLETED);
+        booking1.setUser(highStudent);
+
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+        UserDTO updatedStudentDTO = mock(UserDTO.class);
+        when(userService.updateSkillLevel(2L, -0.45)).thenReturn(updatedStudentDTO);
+        when(bookingRepository.save(booking1)).thenReturn(booking1);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+
+        bookingService.evaluateTraining(1L, 0);
+
+        assertThat(booking1.getScore()).isEqualTo("0");
+        verify(userService).updateSkillLevel(2L, -0.45);
+    }
+
+    @Test
+    void evaluateTraining_WhenScoreIsFive_ShouldNotChangeSkillLevel() {
+        User student = new User();
+        student.setId(2L);
+        student.setSkillLevel(2.5);
+
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.COMPLETED);
+        booking1.setUser(student);
+
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+        UserDTO updatedStudentDTO = mock(UserDTO.class);
+        when(userService.updateSkillLevel(2L, 0.0)).thenReturn(updatedStudentDTO);
+        when(bookingRepository.save(booking1)).thenReturn(booking1);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+
+        bookingService.evaluateTraining(1L, 5);
+
+        assertThat(booking1.getScore()).isEqualTo("5");
+        verify(userService).updateSkillLevel(2L, 0.0);
+    }
+
+    @Test
+    void evaluateTraining_WhenScoreOutOfRange_ShouldThrowBadRequest() {
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, -1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("between 0 and 10");
+
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, 11))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("between 0 and 10");
+
+        verify(bookingRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void evaluateTraining_WhenBookingNotFound_ShouldThrowNotFound() {
+        when(bookingRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookingService.evaluateTraining(99L, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Booking not found");
+    }
+
+    @Test
+    void evaluateTraining_WhenBookingIsNotTraining_ShouldThrowBadRequest() {
+        booking1.setType(BookingType.MATCH);
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Only training sessions");
+    }
+
+    @Test
+    void evaluateTraining_WhenBookingIsPendingOrCancelled_ShouldThrowBadRequest() {
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.PENDING);
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Only completed training sessions");
+
+        booking1.setStatus(BookingStatus.CANCELLED);
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Cancelled trainings");
+    }
+
+    @Test
+    void evaluateTraining_WhenAlreadyEvaluated_ShouldThrowConflict() {
+        booking1.setType(BookingType.TRAINING);
+        booking1.setStatus(BookingStatus.COMPLETED);
+        booking1.setScore("8");
+        when(bookingRepository.findById(1L)).thenReturn(Optional.of(booking1));
+
+        assertThatThrownBy(() -> bookingService.evaluateTraining(1L, 9))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("already been evaluated");
+
+        verify(userService, never()).updateSkillLevel(anyLong(), anyDouble());
+    }
+
+    @Test
+    void getUserProgression_ShouldComputeAsymmetricProgressionAcrossSessions() {
+        User student = new User();
+        student.setId(2L);
+        student.setBaseLevel(1.0);
+        student.setSkillLevel(1.26);
+
+        Booking session1 = new Booking();
+        session1.setBookingDate(LocalDate.now().minusDays(10));
+        session1.setScore("10"); // 1.0 + 0.40 = 1.40
+
+        Booking session2 = new Booking();
+        session2.setBookingDate(LocalDate.now());
+        session2.setScore("0");  // 1.40 - 0.14 = 1.26
+
+        when(userService.getUserEntityById(2L)).thenReturn(student);
+        when(bookingRepository.findCompletedTrainingBookingsWithScore(2L))
+                .thenReturn(List.of(session1, session2));
+
+        List<UserProgressionDTO> progression = bookingService.getUserProgression(2L);
+
+        assertThat(progression).hasSize(3);
+        assertThat(progression.get(0).currentLevel()).isEqualTo(1.0);
+        assertThat(progression.get(1).currentLevel()).isEqualTo(1.40);
+        assertThat(progression.get(2).currentLevel()).isEqualTo(1.26);
+    }
+
+    @Test
+    void getBookingsForCoachPaginated_WhenSectionIsPending_ShouldQueryPendingBookings() {
+        User client = new User();
+        client.setId(5L);
+        booking1.setUser(client);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = List.of(booking1);
+        Page<Booking> page = new PageImpl<>(bookings, pageable, bookings.size());
+        UserDTO clientDto = mock(UserDTO.class);
+
+        when(bookingRepository.findPendingCoachBookings(eq(3L), any(LocalDate.class), eq(pageable)))
+                .thenReturn(page);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+        when(userService.getUserById(5L)).thenReturn(Optional.of(clientDto));
+
+        Page<CoachBookingDTO> result = bookingService.getBookingsForCoach(3L, "pending", pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findPendingCoachBookings(eq(3L), any(LocalDate.class), eq(pageable));
+    }
+
+    @Test
+    void getBookingsForCoachPaginated_WhenSectionIsCompleted_ShouldQueryCompletedBookings() {
+        User client = new User();
+        client.setId(5L);
+        booking1.setUser(client);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = List.of(booking1);
+        Page<Booking> page = new PageImpl<>(bookings, pageable, bookings.size());
+        UserDTO clientDto = mock(UserDTO.class);
+
+        when(bookingRepository.findCompletedCoachBookings(eq(3L), any(LocalDate.class), eq(pageable)))
+                .thenReturn(page);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+        when(userService.getUserById(5L)).thenReturn(Optional.of(clientDto));
+
+        Page<CoachBookingDTO> result = bookingService.getBookingsForCoach(3L, "completed", pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findCompletedCoachBookings(eq(3L), any(LocalDate.class), eq(pageable));
+    }
+
+    @Test
+    void getBookingsForCoachPaginated_WhenSectionIsNull_ShouldQueryAllCoachBookings() {
+        User client = new User();
+        client.setId(5L);
+        booking1.setUser(client);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = List.of(booking1);
+        Page<Booking> page = new PageImpl<>(bookings, pageable, bookings.size());
+        UserDTO clientDto = mock(UserDTO.class);
+
+        when(bookingRepository.findByCoachId(3L, pageable)).thenReturn(page);
+        when(mapper.toDTO(booking1)).thenReturn(bookingDTO1);
+        when(userService.getUserById(5L)).thenReturn(Optional.of(clientDto));
+
+        Page<CoachBookingDTO> result = bookingService.getBookingsForCoach(3L, null, pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.isLast()).isTrue();
+        verify(bookingRepository).findByCoachId(3L, pageable);
+    }
+
+    @Test
+    void getBookingsForCoachPaginated_WhenClientNotFound_ShouldThrowNotFound() {
+        User client = new User();
+        client.setId(5L);
+        booking1.setUser(client);
+        Pageable pageable = PageRequest.of(0, 10);
+        List<Booking> bookings = List.of(booking1);
+        Page<Booking> page = new PageImpl<>(bookings, pageable, bookings.size());
+
+        when(bookingRepository.findPendingCoachBookings(eq(3L), any(LocalDate.class), eq(pageable)))
+                .thenReturn(page);
+        when(userService.getUserById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookingService.getBookingsForCoach(3L, "pending", pageable))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Client not found");
     }
 }

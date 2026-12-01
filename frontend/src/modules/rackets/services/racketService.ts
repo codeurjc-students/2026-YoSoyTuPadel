@@ -36,7 +36,7 @@ export const racketService = {
     const { data } = await api.post<RacketDTO>('/api/v1/rackets', details);
     return data;
   },
-  async getRackets(page = 0, size = 10, signal?: AbortSignal): Promise<RacketPage> {
+  async getRackets(page = 0, size = 9, signal?: AbortSignal): Promise<RacketPage> {
     const { data } = await api.get<RacketPage>('/api/v1/rackets', {
       params: { page, size },
       signal,

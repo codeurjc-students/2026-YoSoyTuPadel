@@ -22,7 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findWithRacketHistoryByEmail(String email);
     Optional<User> findByNickname(String nickname);
     boolean existsByEmail(String email);
-    List<User> findByRole(UserRole role);
+    boolean existsByNickname(String nickname);
     Page<User> findAllByRole(UserRole role, Pageable pageable);
     Optional<User> findByIdAndRole(Long id, UserRole role);
     List<User> findByRacketOrRacketHistoryContaining(Racket racket, Racket historyRacket);

@@ -30,53 +30,45 @@ describe('bookingService', () => {
 
   test('does not allow cancelling material rentals through the booking endpoint', async () => {
     await expect(bookingService.cancelBooking('racket-8', 'racket')).rejects.toThrow(
-      'Solo se pueden cancelar reservas de pistas o entrenadores.',
+        'Solo se pueden cancelar reservas de pistas o entrenadores.',
     );
     expect(api.patch).not.toHaveBeenCalled();
   });
 
-  test('combines court, coach and currently rented racket data', async () => {
-    vi.mocked(api.get)
-      .mockResolvedValueOnce({
-        data: [
-        {
-          id: 1,
-          type: 'MATCH',
-          status: 'PENDING',
-          bookingDate: '2026-10-05',
-          startTime: '10:00:00',
-          endTime: '11:00:00',
-          bookingPrice: null,
-          courtId: 4,
-          coachId: null,
-        },
-        {
-          id: 2,
-          type: 'TRAINING',
-          status: 'COMPLETED',
-          bookingDate: '2026-10-06',
-          startTime: '12:00:00',
-          endTime: '14:00:00',
-          bookingPrice: 70,
-          courtId: null,
-          coachId: 3,
-        },
+  test('retrieves a paginated page of user bookings mapping court and coach details', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: {
+        content: [
+          {
+            id: 1,
+            type: 'MATCH',
+            status: 'PENDING',
+            bookingDate: '2026-10-05',
+            startTime: '10:00:00',
+            endTime: '11:00:00',
+            bookingPrice: null,
+            courtId: 4,
+            coachId: null,
+          },
+          {
+            id: 2,
+            type: 'TRAINING',
+            status: 'COMPLETED',
+            bookingDate: '2026-10-06',
+            startTime: '12:00:00',
+            endTime: '14:00:00',
+            bookingPrice: 70,
+            courtId: null,
+            coachId: 3,
+          },
         ],
-      })
-      .mockResolvedValueOnce({
-        data: {
-          racketId: 8,
-          racketUsages: 1,
-          racketHistory: [{
-            id: 6,
-            brand: 'Head',
-            name: 'Alpha',
-            description: 'Control',
-            pricePerDay: 9,
-            stock: 2,
-          }],
-        },
-      });
+        number: 0,
+        size: 10,
+        totalElements: 2,
+        totalPages: 1,
+        last: true,
+      },
+    });
     vi.mocked(courtService.getCourtById).mockResolvedValue({
       id: 4,
       name: 'Pista central',
@@ -91,6 +83,84 @@ describe('bookingService', () => {
       skillLevel: 2,
       sessionPrice: 35,
     });
+
+    const result = await bookingService.getUserBookingsPage(9);
+
+    expect(api.get).toHaveBeenCalledWith('/api/v1/users/9/bookings', {
+      params: { page: 0, size: 10 },
+      signal: undefined,
+    });
+    expect(result).toEqual({
+      content: [
+        {
+          id: 'booking-1',
+          type: 'court',
+          title: 'Pista central',
+          date: '2026-10-05',
+          time: '10:00',
+          price: 15,
+          image: '/images/padel-court-overhead.jpg',
+          status: 'PENDING',
+        },
+        {
+          id: 'booking-2',
+          type: 'coach',
+          title: 'María López',
+          date: '2026-10-06',
+          time: '12:00',
+          price: 70,
+          image: '/api/v1/users/coaches/3/image',
+          status: 'COMPLETED',
+        },
+      ],
+      number: 0,
+      size: 10,
+      totalElements: 2,
+      totalPages: 1,
+      last: true,
+    });
+  });
+
+  test('passes pagination and booking type filters when requesting user bookings', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: {
+        content: [],
+        number: 1,
+        size: 5,
+        totalElements: 5,
+        totalPages: 2,
+        last: true,
+      },
+    });
+
+    const result = await bookingService.getUserBookingsPage(9, {
+      page: 1,
+      size: 5,
+      type: 'TRAINING',
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/api/v1/users/9/bookings', {
+      params: { page: 1, size: 5, type: 'TRAINING' },
+      signal: undefined,
+    });
+    expect(result.last).toBe(true);
+  });
+
+  test('combines currently rented racket and racket history in getUserMaterial', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: {
+        racketId: 8,
+        racketUsages: 1,
+        racketHistory: [{
+          id: 6,
+          brand: 'Head',
+          name: 'Alpha',
+          description: 'Control',
+          pricePerDay: 9,
+          stock: 2,
+        }],
+      },
+    });
     vi.mocked(racketService.getRacketById).mockResolvedValue({
       id: 8,
       brand: 'Bullpadel',
@@ -100,31 +170,10 @@ describe('bookingService', () => {
       stock: 4,
     });
 
-    const result = await bookingService.getUserBookings(9);
+    const result = await bookingService.getUserMaterial();
 
-    expect(api.get).toHaveBeenCalledWith('/api/v1/users/9/bookings', { signal: undefined });
     expect(api.get).toHaveBeenCalledWith('/api/v1/users/me', { signal: undefined });
     expect(result).toEqual([
-      {
-        id: 'booking-1',
-        type: 'court',
-        title: 'Pista central',
-        date: '2026-10-05',
-        time: '10:00',
-        price: 15,
-        image: '/images/padel-court-overhead.jpg',
-        status: 'PENDING',
-      },
-      {
-        id: 'booking-2',
-        type: 'coach',
-        title: 'María López',
-        date: '2026-10-06',
-        time: '12:00',
-        price: 70,
-        image: '/api/v1/users/coaches/3/image',
-        status: 'COMPLETED',
-      },
       {
         id: 'racket-8',
         type: 'racket',
@@ -147,30 +196,5 @@ describe('bookingService', () => {
         status: 'RETURNED',
       },
     ]);
-  });
-
-  test('sorts bookings with the closest date first', async () => {
-    vi.mocked(api.get)
-      .mockResolvedValueOnce({
-        data: [
-        { id: 3, type: 'MATCH', status: 'PENDING', bookingDate: '2026-10-09', startTime: '09:00:00', endTime: '10:00:00', bookingPrice: 10, courtId: 4, coachId: null },
-        { id: 4, type: 'MATCH', status: 'PENDING', bookingDate: '2026-10-04', startTime: '15:00:00', endTime: '16:00:00', bookingPrice: 10, courtId: 4, coachId: null },
-        ],
-      })
-      .mockResolvedValueOnce({
-        data: { racketId: null, racketUsages: 0, racketHistory: [] },
-      });
-    vi.mocked(courtService.getCourtById).mockResolvedValue({
-      id: 4,
-      name: 'Pista central',
-      courtPrice: 15,
-      type: 'INDOOR',
-      surface: 'GLASS',
-      isAvailable: true,
-    });
-
-    const result = await bookingService.getUserBookings(9);
-
-    expect(result.map((booking) => booking.date)).toEqual(['2026-10-04', '2026-10-09']);
   });
 });

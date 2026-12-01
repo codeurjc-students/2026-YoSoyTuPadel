@@ -7,6 +7,7 @@ vi.mock('../../../service/api', () => ({
     get: vi.fn(),
     getUri: vi.fn(({ url }: { url: string }) => url),
     post: vi.fn(),
+    patch: vi.fn(),
   },
 }));
 
@@ -90,6 +91,72 @@ describe('coachService', () => {
       bookingPrice: null,
       type: 'TRAINING',
       status: 'PENDING',
+    });
+  });
+
+  test('evaluates a completed training session and returns updated booking and client', async () => {
+    const evaluatedResponse = {
+      booking: {
+        id: 12,
+        bookingDate: '2026-10-03',
+        startTime: '10:00:00',
+        endTime: '11:00:00',
+        bookingPrice: 35,
+        type: 'TRAINING',
+        status: 'COMPLETED',
+        score: '8',
+        userId: 9,
+        courtId: null,
+        coachId: 3,
+      },
+      client: {
+        id: 9,
+        name: 'Student One',
+        nickname: 'student1',
+        skillLevel: 2.15,
+      },
+    };
+    vi.mocked(api.patch).mockResolvedValue({ data: evaluatedResponse });
+
+    await expect(coachService.evaluateTraining(12, 8)).resolves.toEqual(evaluatedResponse);
+    expect(api.patch).toHaveBeenCalledWith('/api/v1/bookings/12/evaluation', null, {
+      params: { score: 8 },
+    });
+  });
+
+  test('requests paginated coach bookings filtered by section', async () => {
+    const page = {
+      content: [
+        {
+          booking: {
+            id: 11,
+            bookingDate: '2099-06-15',
+            startTime: '09:00:00',
+            endTime: '11:00:00',
+            bookingPrice: 35,
+            status: 'PENDING',
+            score: null,
+          },
+          client: {
+            id: 1,
+            name: 'Alice Smith',
+            nickname: 'alice',
+            skillLevel: 2.5,
+          },
+        },
+      ],
+      number: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: page });
+
+    await expect(coachService.getCoachBookings('pending', 0, 10)).resolves.toEqual(page);
+    expect(api.get).toHaveBeenCalledWith('/api/v1/bookings/coach', {
+      params: { section: 'pending', page: 0, size: 10 },
+      signal: undefined,
     });
   });
 });

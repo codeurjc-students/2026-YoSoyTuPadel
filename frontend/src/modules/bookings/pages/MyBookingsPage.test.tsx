@@ -13,7 +13,8 @@ vi.mock('../../rackets/services/racketService', () => ({
 }));
 vi.mock('../services/bookingService', () => ({
   bookingService: {
-    getUserBookings: vi.fn(),
+    getUserBookingsPage: vi.fn(),
+    getUserMaterial: vi.fn(),
     cancelBooking: vi.fn(),
     toRacketHistoryItems: vi.fn((rackets: Array<{
       id: number;
@@ -22,7 +23,7 @@ vi.mock('../services/bookingService', () => ({
       pricePerDay: number;
     }>) => rackets.map((racket, index) => ({
       id: `racket-history-${index}-${racket.id}`,
-      type: 'racket',
+      type: 'racket' as const,
       title: `${racket.brand} ${racket.name}`,
       date: null,
       time: null,
@@ -108,26 +109,54 @@ const bookings: BookingItem[] = [
   },
 ];
 
+function mockUserData(items: BookingItem[]) {
+  const nonMaterial = items.filter((item) => item.type !== 'racket');
+  const material = items.filter((item) => item.type === 'racket');
+
+  vi.mocked(bookingService.getUserBookingsPage).mockImplementation(async (_userId, options = {}) => {
+    const { page = 0, size = 16, type } = options;
+    const filtered = nonMaterial.filter((item) => {
+      if (type === 'MATCH') return item.type === 'court';
+      if (type === 'TRAINING') return item.type === 'coach';
+      return true;
+    });
+    const start = page * size;
+    const content = filtered.slice(start, start + size);
+    const totalElements = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalElements / size));
+    return {
+      content,
+      number: page,
+      size,
+      totalElements,
+      totalPages,
+      last: start + content.length >= totalElements,
+    };
+  });
+
+  vi.mocked(bookingService.getUserMaterial).mockResolvedValue(material);
+}
+
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/bookings']}>
-      <AuthContext.Provider value={auth}>
-        <Routes>
-          <Route path="/bookings" element={<MyBookingsPage />} />
-          <Route path="/courts" element={<h1>Catálogo de pistas</h1>} />
-          <Route path="/coaches" element={<h1>Catálogo de entrenadores</h1>} />
-          <Route path="/rackets" element={<h1>Catálogo de palas</h1>} />
-          <Route path="/login" element={<h1>Inicia sesión</h1>} />
-        </Routes>
-      </AuthContext.Provider>
-    </MemoryRouter>,
+      <MemoryRouter initialEntries={['/bookings']}>
+        <AuthContext.Provider value={auth}>
+          <Routes>
+            <Route path="/bookings" element={<MyBookingsPage />} />
+            <Route path="/courts" element={<h1>Catálogo de pistas</h1>} />
+            <Route path="/coaches" element={<h1>Catálogo de entrenadores</h1>} />
+            <Route path="/rackets" element={<h1>Catálogo de palas</h1>} />
+            <Route path="/login" element={<h1>Inicia sesión</h1>} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>,
   );
 }
 
 describe('MyBookingsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue(bookings);
+    mockUserData(bookings);
   });
 
   test('shows booking history and filters by category', async () => {
@@ -138,11 +167,18 @@ describe('MyBookingsPage', () => {
     expect(screen.getByRole('heading', { name: 'Bullpadel Vertex' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Entrenamientos' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Pista central' })).not.toBeInTheDocument();
+    });
     expect(screen.getByRole('heading', { name: 'María López' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Pista central' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Bullpadel Vertex' })).not.toBeInTheDocument();
 
-    expect(bookingService.getUserBookings).toHaveBeenCalledWith(9, expect.any(AbortSignal));
+    expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
+        9,
+        { page: 0, size: 16, type: undefined },
+        expect.any(AbortSignal),
+    );
+    expect(bookingService.getUserMaterial).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
   test('separates pending and finished bookings and omits the pending status badge', async () => {
@@ -172,7 +208,7 @@ describe('MyBookingsPage', () => {
     const futureLater = new Date(today);
     futureLater.setDate(today.getDate() + 10);
 
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       { ...bookings[0], id: 'pending-later', title: 'Pendiente posterior', date: formatLocalDate(futureLater), time: '11:00' },
       { ...bookings[1], id: 'finished-earlier', title: 'Terminada anterior', date: formatLocalDate(pastEarlier) },
       { ...bookings[0], id: 'pending-earlier', title: 'Pendiente próxima', date: formatLocalDate(futureEarlier), time: '09:00' },
@@ -193,7 +229,7 @@ describe('MyBookingsPage', () => {
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 5);
     const bookingDate = formatLocalDate(futureDate);
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    const items: BookingItem[] = [
       ...Array.from({ length: 11 }, (_, index) => ({
         ...bookings[0],
         id: `pending-${index + 1}`,
@@ -207,7 +243,16 @@ describe('MyBookingsPage', () => {
         status: 'COMPLETED',
         date: bookingDate,
       })),
-    ]);
+    ];
+    vi.mocked(bookingService.getUserBookingsPage).mockResolvedValue({
+      content: items,
+      number: 0,
+      size: 16,
+      totalElements: items.length,
+      totalPages: 1,
+      last: true,
+    });
+    vi.mocked(bookingService.getUserMaterial).mockResolvedValue([]);
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Pendiente 1' })).toBeInTheDocument();
@@ -227,8 +272,35 @@ describe('MyBookingsPage', () => {
     expect(screen.getAllByRole('button', { name: 'Más resultados' })).toHaveLength(1);
   });
 
+  test('requests next page from backend when clicking Más resultados with more pages available', async () => {
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 5);
+    const bookingDate = formatLocalDate(futureDate);
+    mockUserData(
+        Array.from({ length: 17 }, (_, index) => ({
+          ...bookings[0],
+          id: `pending-${index + 1}`,
+          title: `Pendiente ${index + 1}`,
+          date: bookingDate,
+        })),
+    );
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Pendiente 10' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pendiente 11' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más resultados' }));
+
+    expect(await screen.findByRole('heading', { name: 'Pendiente 17' })).toBeInTheDocument();
+    expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
+        9,
+        { page: 1, size: 16, type: undefined },
+        undefined,
+    );
+  });
+
   test('shows category-specific empty state and link', async () => {
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([]);
+    mockUserData([]);
     renderPage();
 
     expect(await screen.findByText('No tienes reservas en esta categoría')).toBeInTheDocument();
@@ -239,7 +311,7 @@ describe('MyBookingsPage', () => {
   test('confirms cancellation, updates the booking locally and shows success', async () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       { ...bookings[0], id: 'booking-1', date: formatLocalDate(tomorrow) },
     ]);
     vi.mocked(bookingService.cancelBooking).mockResolvedValue();
@@ -287,7 +359,7 @@ describe('MyBookingsPage', () => {
   });
 
   test('shows returned rackets under finished bookings without an action button', async () => {
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       {
         ...bookings[2],
         id: 'racket-history-0-8',
@@ -306,7 +378,7 @@ describe('MyBookingsPage', () => {
   });
 
   test('deduplicates returned racket history by title in material', async () => {
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       { ...bookings[2], id: 'racket-history-0-8', status: 'RETURNED' },
       { ...bookings[2], id: 'racket-history-1-8', status: 'RETURNED' },
     ]);
@@ -320,7 +392,7 @@ describe('MyBookingsPage', () => {
   test('hides cancellation and marks an elapsed reservation completed', async () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       { ...bookings[0], date: formatLocalDate(yesterday) },
     ]);
     renderPage();
@@ -331,7 +403,7 @@ describe('MyBookingsPage', () => {
   });
 
   test('renders static mini map for court bookings with coordinates and fallback image otherwise', async () => {
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue([
+    mockUserData([
       {
         ...bookings[0],
         id: 'court-with-map',
