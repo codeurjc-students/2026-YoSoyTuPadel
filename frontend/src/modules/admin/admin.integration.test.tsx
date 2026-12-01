@@ -143,7 +143,7 @@ describe('Profile integration and administration', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'PANEL DE ADMINISTRACIÓN' })).toBeInTheDocument();
-    expect(screen.getByText('Ana López')).toBeInTheDocument();
+    expect(await screen.findByText('Ana López')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Reservas' }));
     expect(await screen.findByRole('tab', { name: 'Reservas' })).toHaveAttribute('aria-selected', 'true');
     expect(api.get).toHaveBeenCalledWith('/api/v1/bookings', {
