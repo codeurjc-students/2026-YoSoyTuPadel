@@ -123,4 +123,40 @@ describe('coachService', () => {
       params: { score: 8 },
     });
   });
+
+  test('requests paginated coach bookings filtered by section', async () => {
+    const page = {
+      content: [
+        {
+          booking: {
+            id: 11,
+            bookingDate: '2099-06-15',
+            startTime: '09:00:00',
+            endTime: '11:00:00',
+            bookingPrice: 35,
+            status: 'PENDING',
+            score: null,
+          },
+          client: {
+            id: 1,
+            name: 'Alice Smith',
+            nickname: 'alice',
+            skillLevel: 2.5,
+          },
+        },
+      ],
+      number: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: page });
+
+    await expect(coachService.getCoachBookings('pending', 0, 10)).resolves.toEqual(page);
+    expect(api.get).toHaveBeenCalledWith('/api/v1/bookings/coach', {
+      params: { section: 'pending', page: 0, size: 10 },
+      signal: undefined,
+    });
+  });
 });

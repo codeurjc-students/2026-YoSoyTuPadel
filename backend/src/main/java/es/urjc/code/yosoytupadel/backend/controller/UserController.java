@@ -1,6 +1,7 @@
 package es.urjc.code.yosoytupadel.backend.controller;
 
 import es.urjc.code.yosoytupadel.backend.dto.*;
+import es.urjc.code.yosoytupadel.backend.entities.UserRole;
 import es.urjc.code.yosoytupadel.backend.security.jwt.TokenType;
 import es.urjc.code.yosoytupadel.backend.entities.BookingType;
 import es.urjc.code.yosoytupadel.backend.service.BookingService;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -44,17 +46,20 @@ public class UserController {
     @Autowired
     private BookingService bookingService;
 
-    @Operation(summary = "Get all users (Admin only)")
+    @Operation(summary = "Get paginated users (Admin only)")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Found all users", content = { @Content(mediaType = "application/json") }),
+            @ApiResponse(responseCode = "200", description = "Found users", content = { @Content(mediaType = "application/json") }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
             @ApiResponse(responseCode = "403", description = "Forbidden - Admin rights required", content = @Content)
     })
     @ResponseStatus(HttpStatus.OK)
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("")
-    public Collection<UserDTO> getAllUsers() {
-        return userService.getAllUsers();
+    public Page<UserDTO> getAllUsers(
+            @RequestParam(required = false) UserRole role,
+            @PageableDefault(size = 10) Pageable pageable
+    ) {
+        return userService.getAllUsers(role, pageable);
     }
 
     @Operation(summary = "Get a user by id (Admin only)")
@@ -302,7 +307,7 @@ public class UserController {
     })
     @ResponseStatus(HttpStatus.OK)
     @GetMapping("/coaches")
-    public ResponseEntity<Page<CoachDTO>> getAllCoachs(@PageableDefault(size = 10) Pageable pageable) {
+    public ResponseEntity<Page<CoachDTO>> getAllCoachs(@PageableDefault(size = 9) Pageable pageable) {
         return ResponseEntity.ok(userService.getCoachs(pageable));
     }
 
@@ -335,7 +340,7 @@ public class UserController {
                 .body(profilePicture);
     }
 
-    @Operation(summary = "Get all bookings for a specific user")
+    @Operation(summary = "Get paginated bookings for a specific user")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Found user bookings", content = { @Content(mediaType = "application/json") }),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
@@ -345,20 +350,21 @@ public class UserController {
     @ResponseStatus(HttpStatus.OK)
     @PreAuthorize("hasRole('ADMIN') or @userService.isMe(#id)")
     @GetMapping("/{id}/bookings")
-    public Collection<BookingDTO> getAllBookingsByUserId(
+    public Page<BookingDTO> getAllBookingsByUserId(
             @PathVariable Long id,
-            @RequestParam(required = false) BookingType type
+            @RequestParam(required = false) BookingType type,
+            @PageableDefault(size = 10, sort = {"bookingDate", "startTime"}, direction = Sort.Direction.DESC) Pageable pageable
     ) {
         userService.getUserById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         if (type == BookingType.MATCH) {
-            return bookingService.getMatchBookingsByUserId(id);
+            return bookingService.getMatchBookingsByUserId(id, pageable);
         }
         if (type == BookingType.TRAINING) {
-            return bookingService.getTrainingBookingsByUserId(id);
+            return bookingService.getTrainingBookingsByUserId(id, pageable);
         }
-        return bookingService.getAllBookingsByUserId(id);
+        return bookingService.getAllBookingsByUserId(id, pageable);
     }
 
     @Operation(summary = "Get a user's level progression")

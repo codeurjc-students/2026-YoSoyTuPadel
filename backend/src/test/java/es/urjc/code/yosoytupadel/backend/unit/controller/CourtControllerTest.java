@@ -1,5 +1,6 @@
 package es.urjc.code.yosoytupadel.backend.unit.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import es.urjc.code.yosoytupadel.backend.controller.CourtController;
 import es.urjc.code.yosoytupadel.backend.dto.CourtDTO;
 import es.urjc.code.yosoytupadel.backend.dto.PreCourtDTO;
@@ -8,31 +9,27 @@ import es.urjc.code.yosoytupadel.backend.entities.SurfaceType;
 import es.urjc.code.yosoytupadel.backend.service.CourtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
-import org.springframework.http.MediaType;
-import org.springframework.http.HttpHeaders;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.hamcrest.Matchers.hasSize;
 
 import java.util.Arrays;
 import java.util.Collections;
+
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(
         controllers = CourtController.class,
@@ -75,7 +72,7 @@ class CourtControllerTest {
     void getCourts_ShouldReturnPagedCourtsUsingDefaultPageSize() throws Exception {
 
         when(courtService.getCourts(any(Pageable.class)))
-                .thenReturn(new PageImpl<>(Arrays.asList(preDto1, preDto2), PageRequest.of(0, 10), 2));
+                .thenReturn(new PageImpl<>(Arrays.asList(preDto1, preDto2), PageRequest.of(0, 9), 2));
 
         mockMvc.perform(get("/api/v1/courts")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -86,24 +83,29 @@ class CourtControllerTest {
                 .andExpect(jsonPath("$.content[0].courtPrice").doesNotExist())
                 .andExpect(jsonPath("$.content[0].type").doesNotExist())
                 .andExpect(jsonPath("$.content[1].name").value("Coslada"))
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(9));
 
-        verify(courtService).getCourts(PageRequest.of(0, 10));
+        verify(courtService).getCourts(PageRequest.of(0, 9));
     }
 
     @Test
     void getCourts_WhenServiceReturnsEmptyPage_ShouldReturnEmptyContent() throws Exception {
 
         when(courtService.getCourts(any(Pageable.class)))
-                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0));
+                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 9), 0));
 
         mockMvc.perform(get("/api/v1/courts")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
-                .andExpect(jsonPath("$.totalPages").value(0));
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(9));
 
-        verify(courtService).getCourts(PageRequest.of(0, 10));
+        verify(courtService).getCourts(PageRequest.of(0, 9));
     }
 
     @Test

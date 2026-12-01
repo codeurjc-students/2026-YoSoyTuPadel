@@ -1,6 +1,6 @@
 import api from '../../../service/api';
-import { coachService } from '../../coaches/services/coachService';
-import { courtService } from '../../courts/services/courtService';
+import { coachService, type CoachDTO } from '../../coaches/services/coachService';
+import { courtService, type CourtDTO } from '../../courts/services/courtService';
 import { racketService } from '../../rackets/services/racketService';
 import type { RacketDTO } from '../../rackets/services/racketService';
 
@@ -16,6 +16,15 @@ interface BookingDTO {
   coachId: number | null;
   latitude?: number | null;
   longitude?: number | null;
+}
+
+interface BookingDTOPage {
+  content: BookingDTO[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
 }
 
 interface UserBookingsDTO {
@@ -37,7 +46,16 @@ export interface BookingItem {
   status: string;
   remainingUses?: number;
   latitude?: number;
-  longitude?:number;
+  longitude?: number;
+}
+
+export interface UserBookingsPage {
+  content: BookingItem[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
 }
 
 function formatTime(value: string): string {
@@ -57,6 +75,44 @@ function toRacketHistoryItems(rackets: RacketDTO[]): BookingItem[] {
   }));
 }
 
+async function mapBookingDTO(
+    booking: BookingDTO,
+    getCourt: (courtId: number) => Promise<CourtDTO>,
+    getCoach: (coachId: number) => Promise<CoachDTO>,
+): Promise<BookingItem> {
+  if (booking.type === 'MATCH' && booking.courtId !== null) {
+    const court = await getCourt(booking.courtId);
+    return {
+      id: `booking-${booking.id}`,
+      type: 'court',
+      title: court.name,
+      date: booking.bookingDate,
+      time: formatTime(booking.startTime),
+      price: booking.bookingPrice ?? court.courtPrice,
+      image: '/images/padel-court-overhead.jpg',
+      status: booking.status,
+      latitude: booking.latitude ?? court.latitude ?? undefined,
+      longitude: booking.longitude ?? court.longitude ?? undefined,
+    };
+  }
+
+  if (booking.type === 'TRAINING' && booking.coachId !== null) {
+    const coach = await getCoach(booking.coachId);
+    return {
+      id: `booking-${booking.id}`,
+      type: 'coach',
+      title: coach.name,
+      date: booking.bookingDate,
+      time: formatTime(booking.startTime),
+      price: booking.bookingPrice ?? coach.sessionPrice,
+      image: coachService.getCoachImageUrl(coach.id),
+      status: booking.status,
+    };
+  }
+
+  throw new Error(`La reserva ${booking.id} no tiene un recurso asociado válido.`);
+}
+
 export const bookingService = {
   toRacketHistoryItems,
 
@@ -69,68 +125,74 @@ export const bookingService = {
     await api.patch(`/api/v1/bookings/${match[1]}`);
   },
 
-  async getUserBookings(
-    userId: number,
-    signal?: AbortSignal,
-  ): Promise<BookingItem[]> {
-    const [{ data: bookings }, { data: user }] = await Promise.all([
-      api.get<BookingDTO[]>(`/api/v1/users/${userId}/bookings`, { signal }),
-      api.get<UserBookingsDTO>('/api/v1/users/me', { signal }),
-    ]);
+  async getUserBookingsPage(
+      userId: number,
+      options: { page?: number; size?: number; type?: 'MATCH' | 'TRAINING' } = {},
+      signal?: AbortSignal,
+  ): Promise<UserBookingsPage> {
+    const { page = 0, size = 10, type } = options;
+    const { data } = await api.get<BookingDTOPage>(`/api/v1/users/${userId}/bookings`, {
+      params: {
+        page,
+        size,
+        ...(type ? { type } : {}),
+      },
+      signal,
+    });
+
+    const courtPromises = new Map<number, Promise<CourtDTO>>();
+    const coachPromises = new Map<number, Promise<CoachDTO>>();
+
+    const getCourt = (courtId: number) => {
+      let promise = courtPromises.get(courtId);
+      if (!promise) {
+        promise = courtService.getCourtById(courtId, signal);
+        courtPromises.set(courtId, promise);
+      }
+      return promise;
+    };
+
+    const getCoach = (coachId: number) => {
+      let promise = coachPromises.get(coachId);
+      if (!promise) {
+        promise = coachService.getCoachById(coachId, signal);
+        coachPromises.set(coachId, promise);
+      }
+      return promise;
+    };
+
+    const content = await Promise.all(
+        data.content.map((booking) => mapBookingDTO(booking, getCourt, getCoach)),
+    );
+
+    return {
+      content,
+      number: data.number,
+      size: data.size,
+      totalElements: data.totalElements,
+      totalPages: data.totalPages,
+      last: data.last,
+    };
+  },
+
+  async getUserMaterial(signal?: AbortSignal): Promise<BookingItem[]> {
+    const { data: user } = await api.get<UserBookingsDTO>('/api/v1/users/me', { signal });
     const currentUserRacketId = user.racketId ?? null;
 
-    const bookingItems = await Promise.all(bookings.map(async (booking): Promise<BookingItem> => {
-      if (booking.type === 'MATCH' && booking.courtId !== null) {
-        const court = await courtService.getCourtById(booking.courtId, signal);
-        return {
-          id: `booking-${booking.id}`,
-          type: 'court',
-          title: court.name,
-          date: booking.bookingDate,
-          time: formatTime(booking.startTime),
-          price: booking.bookingPrice ?? court.courtPrice,
-          image: '/images/padel-court-overhead.jpg',
-          status: booking.status,
-          latitude: booking.latitude ?? court.latitude ?? undefined,
-          longitude: booking.longitude ?? court.longitude ?? undefined,
-        };
-      }
-
-      if (booking.type === 'TRAINING' && booking.coachId !== null) {
-        const coach = await coachService.getCoachById(booking.coachId, signal);
-        return {
-          id: `booking-${booking.id}`,
-          type: 'coach',
-          title: coach.name,
-          date: booking.bookingDate,
-          time: formatTime(booking.startTime),
-          price: booking.bookingPrice ?? coach.sessionPrice,
-          image: coachService.getCoachImageUrl(coach.id),
-          status: booking.status,
-        };
-      }
-
-      throw new Error(`La reserva ${booking.id} no tiene un recurso asociado válido.`);
-    }));
-
     const materialItems: BookingItem[] = currentUserRacketId === null
-      ? []
-      : await racketService.getRacketById(currentUserRacketId, signal).then((racket) => [{
-        id: `racket-${racket.id}`,
-        type: 'racket',
-        title: `${racket.brand} ${racket.name}`,
-        date: null,
-        time: null,
-        price: racket.pricePerDay,
-        image: `/api/v1/rackets/${racket.id}/image`,
-        status: 'ACTIVE',
-        remainingUses: Math.max(0, 3 - user.racketUsages),
-      }]);
+        ? []
+        : await racketService.getRacketById(currentUserRacketId, signal).then((racket) => [{
+          id: `racket-${racket.id}`,
+          type: 'racket',
+          title: `${racket.brand} ${racket.name}`,
+          date: null,
+          time: null,
+          price: racket.pricePerDay,
+          image: `/api/v1/rackets/${racket.id}/image`,
+          status: 'ACTIVE',
+          remainingUses: Math.max(0, 3 - user.racketUsages),
+        }]);
 
-    return [...bookingItems, ...materialItems, ...toRacketHistoryItems(user.racketHistory ?? [])].sort((a, b) => {
-      if (a.date === null) return b.date === null ? 0 : 1;
-      if (b.date === null) return -1;
-      return a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '');
-    });
+    return [...materialItems, ...toRacketHistoryItems(user.racketHistory ?? [])];
   },
 };

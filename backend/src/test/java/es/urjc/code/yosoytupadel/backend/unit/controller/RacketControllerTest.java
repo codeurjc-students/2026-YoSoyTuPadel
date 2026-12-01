@@ -17,24 +17,19 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import java.io.ByteArrayInputStream;
-import java.util.HexFormat;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.Optional;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 
 @WebMvcTest(
@@ -75,7 +70,7 @@ class RacketControllerTest {
     void getAllRackets_ShouldReturnListOfRackets() throws Exception {
 
         when(racketService.getRackets(any(Pageable.class)))
-                .thenReturn(new PageImpl<>(Arrays.asList(preDto1, preDto2), PageRequest.of(0, 10), 2));
+                .thenReturn(new PageImpl<>(Arrays.asList(preDto1, preDto2), PageRequest.of(0, 9), 2));
 
         mockMvc.perform(get("/api/v1/rackets")
                         .contentType(MediaType.APPLICATION_JSON))
@@ -83,24 +78,30 @@ class RacketControllerTest {
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].brand").value("Babolat"))
                 .andExpect(jsonPath("$.content[1].brand").value("Wilson"))
-                .andExpect(jsonPath("$.last").value(true));
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(9));
 
-        verify(racketService).getRackets(PageRequest.of(0, 10));
+        verify(racketService).getRackets(PageRequest.of(0, 9));
     }
 
     @Test
     void getAllRackets_WhenServiceReturnsEmptyList_ShouldReturnEmptyList() throws Exception {
 
         when(racketService.getRackets(any(Pageable.class)))
-                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 10), 0));
+                .thenReturn(new PageImpl<>(Collections.emptyList(), PageRequest.of(0, 9), 0));
 
         mockMvc.perform(get("/api/v1/rackets")
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(0)))
-                .andExpect(jsonPath("$.last").value(true));
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.size").value(9))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0));
 
-        verify(racketService).getRackets(PageRequest.of(0, 10));
+        verify(racketService).getRackets(PageRequest.of(0, 9));
     }
 
     @Test

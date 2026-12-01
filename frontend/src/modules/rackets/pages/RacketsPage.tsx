@@ -29,7 +29,7 @@ import {
 } from '../../core/components/MotionPrimitives';
 import { racketService, type RacketListDTO } from '../services/racketService';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 9;
 
 function RacketImage({ racket }: Readonly<{ racket: RacketListDTO }>) {
   const [failed, setFailed] = useState(false);

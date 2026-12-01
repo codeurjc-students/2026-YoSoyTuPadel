@@ -51,6 +51,10 @@ class RacketServerSystemTest extends BaseIntegrationTest {
                 .statusCode(200)
                 .body("content", hasSize(2))
                 .body("content.brand", hasItems("Babolat", "Wilson"))
-                .body("content.name", hasItems("Pure Aero", "Blade"));
+                .body("content.name", hasItems("Pure Aero", "Blade"))
+                .body("totalElements", equalTo(2))
+                .body("totalPages", equalTo(1))
+                .body("last", equalTo(true))
+                .body("size", equalTo(9));
     }
 }

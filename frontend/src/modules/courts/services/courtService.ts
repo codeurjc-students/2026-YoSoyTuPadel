@@ -94,7 +94,7 @@ export const courtService = {
     });
     return data;
   },
-  async getCourts(page = 0, size = 10, signal?: AbortSignal): Promise<CourtPage> {
+  async getCourts(page = 0, size = 9, signal?: AbortSignal): Promise<CourtPage> {
     const { data } = await api.get<CourtPage>('/api/v1/courts', {
       params: { page, size },
       signal,

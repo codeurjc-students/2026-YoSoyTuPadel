@@ -33,7 +33,7 @@ public class CourtController {
     })
     @ResponseStatus(HttpStatus.OK)
     @GetMapping("")
-    public Page<PreCourtDTO> getCourts(@PageableDefault(size = 10) Pageable pageable) {
+    public Page<PreCourtDTO> getCourts(@PageableDefault(size = 9) Pageable pageable) {
         return courtService.getCourts(pageable);
     }
 

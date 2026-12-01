@@ -8,6 +8,7 @@ import es.urjc.code.yosoytupadel.backend.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -194,7 +195,7 @@ public class DataBaseInitializer implements CommandLineRunner {
         }
 
         User student = userRepository.findByEmail("victor@alumno.com").orElse(null);
-        List<User> coaches = userRepository.findByRole(UserRole.COACH);
+        List<User> coaches = userRepository.findAllByRole(UserRole.COACH, Pageable.unpaged()).getContent();
         List<Court> courts = courtRepository.findAll();
         if (student == null || coaches.isEmpty() || courts.size() < 3) {
             return;

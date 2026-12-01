@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import api from '../../service/api';
 import { AuthContext, type AuthContextValue } from '../auth/context/authContext';
-import { authService } from '../auth/services/authService';
+import { authService, type AuthUser, type UserPage } from '../auth/services/authService';
 import { coachService } from '../coaches/services/coachService';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import UserProfilePage from '../users/pages/UserProfilePage';
@@ -16,7 +16,10 @@ vi.mock('../../service/api', () => ({
 vi.mock('../auth/services/authService', () => ({
   authService: {
     getCurrentUser: vi.fn(),
+    getUsersPage: vi.fn(),
+    getUserById: vi.fn(),
     updateUser: vi.fn(),
+    deleteUserImage: vi.fn(),
     storeUser: vi.fn(),
     getErrorMessage: vi.fn(() => 'Los datos no son válidos'),
   },
@@ -33,8 +36,10 @@ vi.mock('../coaches/services/coachService', () => ({
 }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
-const user = { id: 7, name: 'Ana López', nickname: 'anita', email: 'ana@example.com', role: 'USER' };
-const admin = { ...user, role: 'ADMIN' };
+const user: AuthUser = { id: 7, name: 'Ana López', nickname: 'anita', email: 'ana@example.com', role: 'USER' };
+const admin: AuthUser = { ...user, role: 'ADMIN' };
+const coach: AuthUser = { ...user, id: 8, name: 'Coach One', role: 'COACH', sessionPrice: 35, skillLevel: 2 };
+
 const auth = (currentUser = user): AuthContextValue => ({
   user: currentUser,
   isAuthenticated: true,
@@ -47,11 +52,31 @@ const auth = (currentUser = user): AuthContextValue => ({
   updateUser: vi.fn(),
 });
 
+function createUserPage(content: AuthUser[]): UserPage {
+  return {
+    content,
+    number: 0,
+    size: 10,
+    totalElements: content.length,
+    totalPages: 1,
+    last: true,
+  };
+}
+
 function mockDashboardRequests() {
-  vi.mocked(api.get)
-    .mockResolvedValueOnce({ data: [user, { ...user, id: 8, name: 'Coach One', role: 'COACH', sessionPrice: 35, skillLevel: 2 }] })
-    .mockResolvedValueOnce({ data: [] })
-    .mockResolvedValueOnce({ data: [user, { ...user, id: 8, name: 'Coach One', role: 'COACH', sessionPrice: 35, skillLevel: 2 }] });
+  vi.mocked(authService.getUsersPage).mockImplementation(async (_page, _size, role) => (
+      role === 'COACH' ? createUserPage([coach]) : createUserPage([user])
+  ));
+  vi.mocked(api.get).mockResolvedValue({
+    data: {
+      content: [],
+      number: 0,
+      size: 10,
+      totalElements: 0,
+      totalPages: 0,
+      last: true,
+    },
+  });
 }
 
 describe('Profile integration and administration', () => {
@@ -62,12 +87,16 @@ describe('Profile integration and administration', () => {
   });
 
   test('updates the authenticated profile and reflects the result', async () => {
-    vi.mocked(authService.updateUser).mockResolvedValue({ ...user });
+    vi.mocked(authService.updateUser).mockResolvedValue({
+      name: 'Ana Actualizada',
+      nickname: 'anita',
+      email: 'ana@example.com',
+    });
     const value = auth();
     render(
-      <MemoryRouter>
-        <AuthContext.Provider value={value}><UserProfilePage /></AuthContext.Provider>
-      </MemoryRouter>,
+        <MemoryRouter>
+          <AuthContext.Provider value={value}><UserProfilePage /></AuthContext.Provider>
+        </MemoryRouter>,
     );
 
     const editBtn = await screen.findByRole('button', { name: 'Editar' });
@@ -88,9 +117,9 @@ describe('Profile integration and administration', () => {
   test('displays an error when the update fails due to invalid data', async () => {
     vi.mocked(authService.updateUser).mockRejectedValue(new Error('invalid'));
     render(
-      <MemoryRouter>
-        <AuthContext.Provider value={auth()}><UserProfilePage /></AuthContext.Provider>
-      </MemoryRouter>,
+        <MemoryRouter>
+          <AuthContext.Provider value={auth()}><UserProfilePage /></AuthContext.Provider>
+        </MemoryRouter>,
     );
 
     const editBtn = await screen.findByRole('button', { name: 'Editar' });
@@ -106,21 +135,21 @@ describe('Profile integration and administration', () => {
   });
 
   test('manages users and reservations from their respective tabs', async () => {
-    vi.mocked(api.get)
-      .mockResolvedValueOnce({ data: [user] })
-      .mockResolvedValueOnce({ data: [] })
-      .mockResolvedValueOnce({ data: [user] });
+    mockDashboardRequests();
     render(
-      <MemoryRouter>
-        <AuthContext.Provider value={auth(admin)}><AdminDashboardPage /></AuthContext.Provider>
-      </MemoryRouter>,
+        <MemoryRouter>
+          <AuthContext.Provider value={auth(admin)}><AdminDashboardPage /></AuthContext.Provider>
+        </MemoryRouter>,
     );
 
     expect(await screen.findByRole('heading', { name: 'PANEL DE ADMINISTRACIÓN' })).toBeInTheDocument();
     expect(screen.getByText('Ana López')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Reservas' }));
     expect(await screen.findByRole('tab', { name: 'Reservas' })).toHaveAttribute('aria-selected', 'true');
-    expect(api.get).toHaveBeenCalled();
+    expect(api.get).toHaveBeenCalledWith('/api/v1/bookings', {
+      params: { page: 0, size: 10 },
+      signal: expect.any(AbortSignal),
+    });
   });
 
   test('disables the save button when client-side validation fails', async () => {
@@ -156,13 +185,13 @@ describe('Profile integration and administration', () => {
     });
 
     render(
-      <MemoryRouter>
-        <AuthContext.Provider value={auth(admin)}><AdminDashboardPage /></AuthContext.Provider>
-      </MemoryRouter>,
+        <MemoryRouter>
+          <AuthContext.Provider value={auth(admin)}><AdminDashboardPage /></AuthContext.Provider>
+        </MemoryRouter>,
     );
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Entrenadores (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'AÑADIR ENTRENADOR' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'AÑADIR ENTRENADOR' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Coach Nuevo' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'coachnew@example.com' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password' } });
@@ -174,8 +203,8 @@ describe('Profile integration and administration', () => {
     fireEvent.click(saveButton);
 
     await waitFor(() => expect(coachService.createCoach).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Coach Nuevo', email: 'coachnew@example.com', sessionPrice: 45, skillLevel: 2 }),
-      null,
+        expect.objectContaining({ name: 'Coach Nuevo', email: 'coachnew@example.com', sessionPrice: 45, skillLevel: 2 }),
+        null,
     ));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Coach Nuevo')).toBeInTheDocument();

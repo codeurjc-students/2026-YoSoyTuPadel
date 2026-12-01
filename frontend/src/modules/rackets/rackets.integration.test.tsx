@@ -28,7 +28,7 @@ describe('Integration of the paddle catalog', () => {
         vi.mocked(racketService.getRackets).mockResolvedValue({
             content: [{ id: 1, brand: 'Bullpadel', name: 'Vertex 04', stock: 2 }],
             number: 0,
-            size: 10,
+            size: 9,
             totalElements: 1,
             totalPages: 1,
             last: true,
@@ -43,6 +43,6 @@ describe('Integration of the paddle catalog', () => {
         );
 
         expect(await screen.findByRole('heading', { name: 'Bullpadel - Vertex 04' })).toBeInTheDocument();
-        expect(racketService.getRackets).toHaveBeenCalledWith(0, 10, expect.any(AbortSignal));
+        expect(racketService.getRackets).toHaveBeenCalledWith(0, 9, expect.any(AbortSignal));
     });
 });

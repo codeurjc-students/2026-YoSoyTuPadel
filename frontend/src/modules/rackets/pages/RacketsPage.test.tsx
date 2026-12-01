@@ -20,7 +20,7 @@ const catalogue: RacketPage = {
     { id: 2, brand: 'Head', name: 'Alpha Motion', stock: 0 },
   ],
   number: 0,
-  size: 10,
+  size: 9,
   totalElements: 2,
   totalPages: 1,
   last: true,
@@ -153,13 +153,13 @@ describe('RacketsPage', () => {
     vi.mocked(racketService.getRackets).mockResolvedValue({
       ...catalogue,
       last: false,
-      content: Array(10).fill(catalogue.content[0]),
+      content: Array(9).fill(catalogue.content[0]),
     });
     renderCatalogue();
 
     const loadMoreButton = await screen.findByRole('button', { name: /Más resultados/i });
     fireEvent.click(loadMoreButton);
 
-    expect(racketService.getRackets).toHaveBeenCalledWith(1, 10);
+    expect(racketService.getRackets).toHaveBeenCalledWith(1, 9);
   });
 });

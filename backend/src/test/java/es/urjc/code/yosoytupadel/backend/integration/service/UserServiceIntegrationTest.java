@@ -1,7 +1,6 @@
 package es.urjc.code.yosoytupadel.backend.integration.service;
 
 import es.urjc.code.yosoytupadel.backend.BaseIntegrationTest;
-import es.urjc.code.yosoytupadel.backend.dto.CoachDTO;
 import es.urjc.code.yosoytupadel.backend.dto.UserDTO;
 import es.urjc.code.yosoytupadel.backend.entities.Racket;
 import es.urjc.code.yosoytupadel.backend.entities.User;
@@ -14,12 +13,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.Collection;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,10 +70,12 @@ class UserServiceIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void getAllCoachs_ShouldReturnOnlyCoaches() {
-        Collection<CoachDTO> coaches = userService.getAllCoachs();
+        var coaches = userService.getCoachs(PageRequest.of(0, 10));
 
-        assertThat(coaches).hasSize(1);
-        assertThat(coaches.iterator().next().name()).isEqualTo("Coach Carlos");
+        assertThat(coaches.getContent()).hasSize(1);
+        assertThat(coaches.getContent().get(0).name()).isEqualTo("Coach Carlos");
+        assertThat(coaches.getTotalElements()).isEqualTo(1);
+        assertThat(coaches.isLast()).isTrue();
     }
 
     @Test

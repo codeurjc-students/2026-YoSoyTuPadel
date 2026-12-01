@@ -12,9 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,11 +43,13 @@ class CourtServiceIntegrationTest extends BaseIntegrationTest {
     @Test
     void getAllCourts_ShouldReturnAllCourtsFromDatabase() {
 
-        Collection<PreCourtDTO> result = courtService.getAllCourts();
+        var result = courtService.getCourts(PageRequest.of(0, 10));
 
-        assertThat(result).hasSize(2);
-        assertThat(result).extracting(PreCourtDTO::name)
+        assertThat(result.getContent()).hasSize(2);
+        assertThat(result.getContent()).extracting(PreCourtDTO::name)
                 .containsExactlyInAnyOrder("Alameda de Osuna", "Coslada");
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        assertThat(result.isLast()).isTrue();
     }
 
     @Test

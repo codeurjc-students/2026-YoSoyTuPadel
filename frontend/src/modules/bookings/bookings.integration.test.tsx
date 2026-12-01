@@ -8,7 +8,8 @@ import MyBookingsPage from './pages/MyBookingsPage';
 
 vi.mock('./services/bookingService', () => ({
   bookingService: {
-    getUserBookings: vi.fn(),
+    getUserBookingsPage: vi.fn(),
+    getUserMaterial: vi.fn(),
     cancelBooking: vi.fn(),
     toRacketHistoryItems: vi.fn(() => []),
   },
@@ -48,24 +49,44 @@ const bookings: BookingItem[] = [
   },
 ];
 
+function mockUserData(items: BookingItem[]) {
+  vi.mocked(bookingService.getUserBookingsPage).mockImplementation(async (_userId, options = {}) => {
+    const { page = 0, size = 10, type } = options;
+    const filtered = items.filter((item) => {
+      if (type === 'MATCH') return item.type === 'court';
+      if (type === 'TRAINING') return item.type === 'coach';
+      return item.type !== 'racket';
+    });
+    return {
+      content: filtered,
+      number: page,
+      size,
+      totalElements: filtered.length,
+      totalPages: 1,
+      last: true,
+    };
+  });
+  vi.mocked(bookingService.getUserMaterial).mockResolvedValue([]);
+}
+
 function renderBookings(value: AuthContextValue = auth) {
   return render(
-    <MemoryRouter initialEntries={['/bookings']}>
-      <AuthContext.Provider value={value}>
-        <Routes>
-          <Route path="/bookings" element={<MyBookingsPage />} />
-          <Route path="/courts" element={<h1>Catálogo de pistas</h1>} />
-          <Route path="/login" element={<h1>Inicia sesión</h1>} />
-        </Routes>
-      </AuthContext.Provider>
-    </MemoryRouter>,
+      <MemoryRouter initialEntries={['/bookings']}>
+        <AuthContext.Provider value={value}>
+          <Routes>
+            <Route path="/bookings" element={<MyBookingsPage />} />
+            <Route path="/courts" element={<h1>Catálogo de pistas</h1>} />
+            <Route path="/login" element={<h1>Inicia sesión</h1>} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>,
   );
 }
 
 describe('Bookings integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(bookingService.getUserBookings).mockResolvedValue(bookings);
+    mockUserData(bookings);
   });
 
   test('retrieves the reservations and filters them by category', async () => {
@@ -75,9 +96,15 @@ describe('Bookings integration', () => {
     expect(screen.getByRole('heading', { name: 'María López' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Entrenamientos' }));
 
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Pista central' })).not.toBeInTheDocument();
+    });
     expect(screen.getByRole('heading', { name: 'María López' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Pista central' })).not.toBeInTheDocument();
-    expect(bookingService.getUserBookings).toHaveBeenCalledWith(12, expect.any(AbortSignal));
+    expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
+        12,
+        { page: 0, size: 10, type: undefined },
+        expect.any(AbortSignal),
+    );
   });
 
   test('cancels a reservation and updates the view without reloading', async () => {
@@ -96,6 +123,6 @@ describe('Bookings integration', () => {
     renderBookings({ ...auth, user: null, isAuthenticated: false });
 
     expect(await screen.findByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
-    expect(bookingService.getUserBookings).not.toHaveBeenCalled();
+    expect(bookingService.getUserBookingsPage).not.toHaveBeenCalled();
   });
 });

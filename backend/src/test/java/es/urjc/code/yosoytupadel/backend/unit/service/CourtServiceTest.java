@@ -1,6 +1,8 @@
 package es.urjc.code.yosoytupadel.backend.unit.service;
 
-import es.urjc.code.yosoytupadel.backend.dto.*;
+import es.urjc.code.yosoytupadel.backend.dto.CourtDTO;
+import es.urjc.code.yosoytupadel.backend.dto.CourtMapper;
+import es.urjc.code.yosoytupadel.backend.dto.PreCourtDTO;
 import es.urjc.code.yosoytupadel.backend.entities.Court;
 import es.urjc.code.yosoytupadel.backend.entities.CourtType;
 import es.urjc.code.yosoytupadel.backend.entities.SurfaceType;
@@ -16,10 +18,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,7 +41,6 @@ class CourtServiceTest {
     private Court court1;
     private Court court2;
     private CourtDTO courtDTO1;
-    private CourtDTO courtDTO2;
 
     private PreCourtDTO preCourtDTO1;
     private PreCourtDTO preCourtDTO2;
@@ -56,7 +54,6 @@ class CourtServiceTest {
         court2.setId(2L);
 
         courtDTO1 = new CourtDTO( 1L,"Alameda de Osuna", 8.0, CourtType.INDOOR, SurfaceType.GLASS, true, null, null );
-        courtDTO2 = new CourtDTO( 2L, "Coslada", 7.0, CourtType.INDOOR, SurfaceType.WALL, true, null, null);
 
         preCourtDTO1 = new PreCourtDTO(1L, "Alameda de Osuna", true, null, null);
         preCourtDTO2 = new PreCourtDTO(2L, "Coslada", true, null, null);
@@ -64,34 +61,22 @@ class CourtServiceTest {
     }
 
     @Test
-    void getAllCourts() {
-
-        List<Court> courts = Arrays.asList(court1, court2);
-        List<PreCourtDTO> preCourtDTOs = Arrays.asList(preCourtDTO1, preCourtDTO2);
-
-        when(courtRepository.findAll()).thenReturn(courts);
-        when(mapper.toPreDTOs(courts)).thenReturn(preCourtDTOs);
-
-        Collection<PreCourtDTO> result = courtService.getAllCourts();
-
-        assertThat(result).hasSize(2);
-        assertThat(result).containsExactly(preCourtDTO1, preCourtDTO2);
-        verify(courtRepository, times(1)).findAll();
-    }
-
-    @Test
     void getCourts_ShouldMapTheRequestedPage() {
-        var pageable = PageRequest.of(1, 10);
+        var pageable = PageRequest.of(0, 10);
+        List<Court> courts = Arrays.asList(court1, court2);
         when(courtRepository.findAll(pageable))
-                .thenReturn(new PageImpl<>(List.of(court2), pageable, 11));
+                .thenReturn(new PageImpl<>(courts, pageable, courts.size()));
+        when(mapper.toPreDTO(court1)).thenReturn(preCourtDTO1);
         when(mapper.toPreDTO(court2)).thenReturn(preCourtDTO2);
 
         var result = courtService.getCourts(pageable);
 
-        assertThat(result.getContent()).containsExactly(preCourtDTO2);
-        assertThat(result.getNumber()).isEqualTo(1);
+        assertThat(result.getContent()).containsExactly(preCourtDTO1, preCourtDTO2);
+        assertThat(result.getTotalElements()).isEqualTo(2);
         assertThat(result.getSize()).isEqualTo(10);
+        assertThat(result.isLast()).isTrue();
         verify(courtRepository).findAll(pageable);
+        verify(mapper).toPreDTO(court1);
         verify(mapper).toPreDTO(court2);
     }
 
@@ -103,7 +88,7 @@ class CourtServiceTest {
         Optional<CourtDTO> result = courtService.getCourtById(1L);
 
         assertThat(result).isPresent();
-        assertThat(result.get()).isEqualTo(courtDTO1);
+        assertThat(result).contains(courtDTO1);
         verify(courtRepository, times(1)).findById(1L);
     }
 
@@ -118,7 +103,7 @@ class CourtServiceTest {
     }
 
     @Test
-    void createCourt() throws SQLException, IOException {
+    void createCourt() {
         CourtDTO newCourtDTO = new CourtDTO(null, "Coslada", 8.0, CourtType.INDOOR, SurfaceType.GLASS, true, null, null);
         Court newCourt = new Court("Alameda de Osuna", 8.0, CourtType.INDOOR, SurfaceType.GLASS, null, null);
 

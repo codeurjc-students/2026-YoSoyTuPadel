@@ -36,7 +36,25 @@ const coachAuth: AuthContextValue = {
   clearError: vi.fn(),
 };
 
-const bookings = [
+interface TestCoachBooking {
+  booking: {
+    id: number;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    bookingPrice: number | null;
+    status: 'PENDING' | 'COMPLETED' | 'CANCELLED';
+    score: string | null;
+  };
+  client: {
+    id: number;
+    name: string | null;
+    nickname: string | null;
+    skillLevel?: number | null;
+  };
+}
+
+const bookings: TestCoachBooking[] = [
   {
     booking: {
       id: 11,
@@ -44,7 +62,7 @@ const bookings = [
       startTime: '09:00:00',
       endTime: '10:00:00',
       bookingPrice: 35,
-      status: 'PENDING' as const,
+      status: 'PENDING',
       score: null,
     },
     client: { id: 1, name: 'Alice Smith', nickname: 'alice', skillLevel: 2.5 },
@@ -56,7 +74,7 @@ const bookings = [
       startTime: '12:00:00',
       endTime: '13:00:00',
       bookingPrice: null,
-      status: 'COMPLETED' as const,
+      status: 'COMPLETED',
       score: null,
     },
     client: { id: 2, name: null, nickname: 'bob', skillLevel: 2.0 },
@@ -68,12 +86,68 @@ const bookings = [
       startTime: '10:00:00',
       endTime: '11:00:00',
       bookingPrice: 35,
-      status: 'COMPLETED' as const,
+      status: 'COMPLETED',
       score: '9',
     },
     client: { id: 3, name: 'Carlos Ruiz', nickname: 'carlos', skillLevel: 3.1 },
   },
 ];
+
+function isPendingBooking(item: TestCoachBooking) {
+  const today = new Date();
+  const todayValue = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-');
+  return item.booking.bookingDate >= todayValue && item.booking.status === 'PENDING';
+}
+
+function sortCompletedLikeBackend(items: TestCoachBooking[]) {
+  return [...items].sort((a, b) => {
+    const aPendingEval = a.booking.status === 'COMPLETED' && (!a.booking.score || a.booking.score.trim() === '');
+    const bPendingEval = b.booking.status === 'COMPLETED' && (!b.booking.score || b.booking.score.trim() === '');
+    if (aPendingEval !== bPendingEval) return aPendingEval ? -1 : 1;
+
+    const dateComparison = b.booking.bookingDate.localeCompare(a.booking.bookingDate);
+    if (dateComparison !== 0) return dateComparison;
+
+    return b.booking.startTime.localeCompare(a.booking.startTime);
+  });
+}
+
+function mockBookingsResponse(sourceBookings: TestCoachBooking[]) {
+  vi.mocked(api.get).mockImplementation(async (_url, config) => {
+    const params = (config as { params?: { section?: string; page?: number; size?: number } } | undefined)?.params;
+    const section = params?.section;
+    const page = params?.page ?? 0;
+    const size = params?.size ?? 10;
+
+    let filtered = sourceBookings;
+    if (section === 'pending') {
+      filtered = sourceBookings.filter(isPendingBooking);
+    } else if (section === 'completed') {
+      filtered = sortCompletedLikeBackend(sourceBookings.filter((item) => !isPendingBooking(item)));
+    }
+
+    const start = page * size;
+    const content = filtered.slice(start, start + size);
+    const totalElements = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalElements / size));
+    const last = start + content.length >= totalElements;
+
+    return {
+      data: {
+        content,
+        number: page,
+        size,
+        totalElements,
+        totalPages,
+        last,
+      },
+    };
+  });
+}
 
 function renderDashboard(authValue: AuthContextValue = coachAuth) {
   return render(
@@ -98,7 +172,7 @@ describe('CoachDashboardPage', () => {
   });
 
   it('renders pending, completed, and evaluated booking sections with client details', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
 
     renderDashboard();
 
@@ -117,12 +191,58 @@ describe('CoachDashboardPage', () => {
     expect(screen.getByRole('button', { name: 'CALIFICAR ALUMNO' })).toBeInTheDocument();
     expect(screen.getByText('CALIFICADO (9/10)')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/api/v1/bookings/coach', {
+      params: { section: 'pending', page: 0, size: 10 },
+      signal: expect.any(AbortSignal),
+    });
+    expect(api.get).toHaveBeenCalledWith('/api/v1/bookings/coach', {
+      params: { section: 'completed', page: 0, size: 10 },
       signal: expect.any(AbortSignal),
     });
   });
 
+  it('loads additional pages for a section when clicking Más resultados', async () => {
+    const paginatedBookings: TestCoachBooking[] = Array.from({ length: 12 }, (_, index) => ({
+      booking: {
+        id: 100 + index,
+        bookingDate: '2099-06-15',
+        startTime: '09:00:00',
+        endTime: '10:00:00',
+        bookingPrice: 35,
+        status: 'PENDING',
+        score: null,
+      },
+      client: {
+        id: 200 + index,
+        name: `Alumno ${index + 1}`,
+        nickname: `alumno${index + 1}`,
+        skillLevel: 2.0,
+      },
+    }));
+
+    mockBookingsResponse(paginatedBookings);
+
+    renderDashboard();
+
+    expect(await screen.findByText('Alumno 1')).toBeInTheDocument();
+    expect(screen.getByText('Alumno 10')).toBeInTheDocument();
+    expect(screen.queryByText('Alumno 11')).not.toBeInTheDocument();
+
+    const loadMoreButton = screen.getByRole('button', { name: 'Más resultados' });
+    fireEvent.click(loadMoreButton);
+
+    expect(await screen.findByText('Alumno 11')).toBeInTheDocument();
+    expect(screen.getByText('Alumno 12')).toBeInTheDocument();
+    expect(api.get).toHaveBeenLastCalledWith('/api/v1/bookings/coach', {
+      params: { section: 'pending', page: 1, size: 10 },
+      signal: undefined,
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Más resultados' })).not.toBeInTheDocument();
+    });
+  });
+
   it('confirms a pending booking cancellation and marks it as cancelled', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
     vi.mocked(api.patch).mockResolvedValue({});
 
     renderDashboard();
@@ -139,7 +259,7 @@ describe('CoachDashboardPage', () => {
   });
 
   it('closes the cancellation dialog without calling the API', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
 
     renderDashboard();
 
@@ -151,7 +271,7 @@ describe('CoachDashboardPage', () => {
   });
 
   it('evaluates a completed training session and updates the UI with score and new skill level', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
     vi.mocked(api.patch).mockResolvedValue({
       data: {
         booking: {
@@ -206,7 +326,7 @@ describe('CoachDashboardPage', () => {
   });
 
   it('closes the evaluation dialog without calling the API when clicking Cancelar', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
 
     renderDashboard();
 
@@ -223,7 +343,7 @@ describe('CoachDashboardPage', () => {
 
   it('shows the API error when evaluation fails', async () => {
     const error = new Error('Unable to evaluate training');
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
     vi.mocked(api.patch).mockRejectedValue(error);
 
     renderDashboard();
@@ -250,7 +370,7 @@ describe('CoachDashboardPage', () => {
 
   it('shows the API error when cancellation fails', async () => {
     const error = new Error('Unable to cancel booking');
-    vi.mocked(api.get).mockResolvedValue({ data: bookings });
+    mockBookingsResponse(bookings);
     vi.mocked(api.patch).mockRejectedValue(error);
 
     renderDashboard();
@@ -263,7 +383,7 @@ describe('CoachDashboardPage', () => {
   });
 
   it('orders unevaluated bookings first by recency and propagates updated skill level across all bookings of the same student', async () => {
-    const unorderedBookings = [
+    const unorderedBookings: TestCoachBooking[] = [
       {
         booking: {
           id: 21,
@@ -271,7 +391,7 @@ describe('CoachDashboardPage', () => {
           startTime: '10:00:00',
           endTime: '11:00:00',
           bookingPrice: 35,
-          status: 'COMPLETED' as const,
+          status: 'COMPLETED',
           score: '7',
         },
         client: { id: 2, name: null, nickname: 'bob', skillLevel: 2.0 },
@@ -283,7 +403,7 @@ describe('CoachDashboardPage', () => {
           startTime: '10:00:00',
           endTime: '11:00:00',
           bookingPrice: 35,
-          status: 'COMPLETED' as const,
+          status: 'COMPLETED',
           score: null,
         },
         client: { id: 2, name: null, nickname: 'bob', skillLevel: 2.0 },
@@ -295,14 +415,14 @@ describe('CoachDashboardPage', () => {
           startTime: '10:00:00',
           endTime: '11:00:00',
           bookingPrice: 35,
-          status: 'COMPLETED' as const,
+          status: 'COMPLETED',
           score: null,
         },
         client: { id: 3, name: 'Carlos Ruiz', nickname: 'carlos', skillLevel: 3.1 },
       },
     ];
 
-    vi.mocked(api.get).mockResolvedValue({ data: unorderedBookings });
+    mockBookingsResponse(unorderedBookings);
     vi.mocked(api.patch).mockResolvedValue({
       data: {
         booking: {
@@ -331,7 +451,6 @@ describe('CoachDashboardPage', () => {
 
     await screen.findByText('Carlos Ruiz');
 
-    // Initial order: most recent unevaluated (Carlos, Nov 19) -> older unevaluated (bob, Nov 18) -> evaluated (bob, Nov 20)
     const initialCards = screen.getAllByText(/^(Carlos Ruiz|bob)/).map((el) => el.textContent);
     expect(initialCards).toEqual([
       'Carlos Ruiz - Nivel 3.10',
@@ -339,7 +458,6 @@ describe('CoachDashboardPage', () => {
       'bob - Nivel 2.00',
     ]);
 
-    // Evaluate bob's unevaluated session (second "CALIFICAR ALUMNO" button)
     const evaluateButtons = screen.getAllByRole('button', { name: 'CALIFICAR ALUMNO' });
     fireEvent.click(evaluateButtons[1]);
     fireEvent.click(screen.getByRole('button', { name: '8' }));
@@ -347,7 +465,6 @@ describe('CoachDashboardPage', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    // Both of bob's cards update to level 2.15 and the newly evaluated session moves after Carlos
     expect(screen.queryByText('- Nivel 2.00')).not.toBeInTheDocument();
     const updatedCards = screen.getAllByText(/^(Carlos Ruiz|bob)/).map((el) => el.textContent);
     expect(updatedCards).toEqual([
