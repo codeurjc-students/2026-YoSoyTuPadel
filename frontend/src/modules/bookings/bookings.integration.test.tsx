@@ -102,7 +102,7 @@ describe('Bookings integration', () => {
     expect(screen.getByRole('heading', { name: 'María López' })).toBeInTheDocument();
     expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
         12,
-        { page: 0, size: 10, type: undefined },
+        { page: 0, size: 16, type: undefined },
         expect.any(AbortSignal),
     );
   });

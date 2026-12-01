@@ -114,7 +114,7 @@ function mockUserData(items: BookingItem[]) {
   const material = items.filter((item) => item.type === 'racket');
 
   vi.mocked(bookingService.getUserBookingsPage).mockImplementation(async (_userId, options = {}) => {
-    const { page = 0, size = 10, type } = options;
+    const { page = 0, size = 16, type } = options;
     const filtered = nonMaterial.filter((item) => {
       if (type === 'MATCH') return item.type === 'court';
       if (type === 'TRAINING') return item.type === 'coach';
@@ -175,7 +175,7 @@ describe('MyBookingsPage', () => {
 
     expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
         9,
-        { page: 0, size: 10, type: undefined },
+        { page: 0, size: 16, type: undefined },
         expect.any(AbortSignal),
     );
     expect(bookingService.getUserMaterial).toHaveBeenCalledWith(expect.any(AbortSignal));
@@ -247,7 +247,7 @@ describe('MyBookingsPage', () => {
     vi.mocked(bookingService.getUserBookingsPage).mockResolvedValue({
       content: items,
       number: 0,
-      size: 10,
+      size: 16,
       totalElements: items.length,
       totalPages: 1,
       last: true,
@@ -277,7 +277,7 @@ describe('MyBookingsPage', () => {
     futureDate.setDate(futureDate.getDate() + 5);
     const bookingDate = formatLocalDate(futureDate);
     mockUserData(
-        Array.from({ length: 11 }, (_, index) => ({
+        Array.from({ length: 17 }, (_, index) => ({
           ...bookings[0],
           id: `pending-${index + 1}`,
           title: `Pendiente ${index + 1}`,
@@ -291,12 +291,12 @@ describe('MyBookingsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Más resultados' }));
 
-    expect(await screen.findByRole('heading', { name: 'Pendiente 11' })).toBeInTheDocument();
-    expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(9, {
-      page: 1,
-      size: 10,
-      type: undefined,
-    });
+    expect(await screen.findByRole('heading', { name: 'Pendiente 17' })).toBeInTheDocument();
+    expect(bookingService.getUserBookingsPage).toHaveBeenCalledWith(
+        9,
+        { page: 1, size: 16, type: undefined },
+        undefined,
+    );
   });
 
   test('shows category-specific empty state and link', async () => {

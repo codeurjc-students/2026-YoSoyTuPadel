@@ -308,7 +308,10 @@ function AdminDashboardPage() {
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [bookingsPage, setBookingsPage] = useState(0);
   const [hasMoreBookings, setHasMoreBookings] = useState(false);
-  const [isLoadingMoreBookings, setIsLoadingMoreBookings] = useState(false);
+  const [pendingLimit, setPendingLimit] = useState(PAGE_SIZE);
+  const [completedLimit, setCompletedLimit] = useState(PAGE_SIZE);
+  const [isLoadingMorePending, setIsLoadingMorePending] = useState(false);
+  const [isLoadingMoreCompleted, setIsLoadingMoreCompleted] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isBookingsLoading, setIsBookingsLoading] = useState(true);
@@ -411,6 +414,33 @@ function AdminDashboardPage() {
     };
   }, [getCachedCoach, getCachedCourt, getCachedUser]);
 
+  const fetchBookingsUntilTargets = useCallback(async (
+      initialItems: AdminBooking[],
+      startPage: number,
+      initialHasMore: boolean,
+      targetPending: number,
+      targetCompleted: number,
+      signal?: AbortSignal,
+  ) => {
+    let accumulated = initialItems;
+    let currentPage = startPage;
+    let hasMore = initialHasMore;
+
+    while (hasMore) {
+      const pendingCount = accumulated.filter(isPendingBooking).length;
+      const completedCount = accumulated.length - pendingCount;
+      if (pendingCount >= targetPending && completedCount >= targetCompleted) {
+        break;
+      }
+      const next = await fetchBookingsPage(currentPage + 1, signal);
+      accumulated = mergeUniqueById(accumulated, next.items);
+      currentPage = next.pageNumber;
+      hasMore = next.hasMore;
+    }
+
+    return { items: accumulated, pageNumber: currentPage, hasMore };
+  }, [fetchBookingsPage]);
+
   const handleMainTabChange = (_: unknown, nextTab: MainTab) => {
     if (nextTab === mainTab) return;
     setMainTabDirection(nextTab === 'bookings' ? 1 : -1);
@@ -468,6 +498,14 @@ function AdminDashboardPage() {
         });
 
     void fetchBookingsPage(0, controller.signal)
+        .then((firstPage) => fetchBookingsUntilTargets(
+            firstPage.items,
+            firstPage.pageNumber,
+            firstPage.hasMore,
+            PAGE_SIZE,
+            PAGE_SIZE,
+            controller.signal,
+        ))
         .then((result) => {
           setBookings(result.items);
           setBookingsPage(result.pageNumber);
@@ -483,7 +521,7 @@ function AdminDashboardPage() {
         });
 
     return () => controller.abort();
-  }, [fetchBookingsPage]);
+  }, [fetchBookingsPage, fetchBookingsUntilTargets]);
 
   const loadMoreClients = async () => {
     if (isLoadingMoreClients || !hasMoreClients) return;
@@ -527,28 +565,60 @@ function AdminDashboardPage() {
     }
   };
 
-  const loadMoreBookings = async () => {
-    if (isLoadingMoreBookings || !hasMoreBookings) return;
-    setIsLoadingMoreBookings(true);
+  const pendingBookings = useMemo(() => bookings.filter(isPendingBooking), [bookings]);
+  const completedBookings = useMemo(() => bookings.filter((booking) => !isPendingBooking(booking)), [bookings]);
+
+  const visiblePendingBookings = useMemo(
+      () => pendingBookings.slice(0, pendingLimit),
+      [pendingBookings, pendingLimit],
+  );
+  const visibleCompletedBookings = useMemo(
+      () => completedBookings.slice(0, completedLimit),
+      [completedBookings, completedLimit],
+  );
+
+  const loadMoreBookingSection = async (section: 'pending' | 'completed') => {
+    const nextPendingLimit = section === 'pending' ? pendingLimit + PAGE_SIZE : pendingLimit;
+    const nextCompletedLimit = section === 'completed' ? completedLimit + PAGE_SIZE : completedLimit;
+
+    if (section === 'pending') {
+      setPendingLimit(nextPendingLimit);
+    } else {
+      setCompletedLimit(nextCompletedLimit);
+    }
+
+    const alreadyEnoughInMemory = section === 'pending'
+        ? pendingBookings.length >= nextPendingLimit
+        : completedBookings.length >= nextCompletedLimit;
+
+    if (alreadyEnoughInMemory || !hasMoreBookings) {
+      return;
+    }
+
+    const setLoadingSection = section === 'pending' ? setIsLoadingMorePending : setIsLoadingMoreCompleted;
+    setLoadingSection(true);
     setLoadError(null);
     try {
-      const result = await fetchBookingsPage(bookingsPage + 1);
-      setBookings((current) => mergeUniqueById(current, result.items));
+      const result = await fetchBookingsUntilTargets(
+          bookings,
+          bookingsPage,
+          hasMoreBookings,
+          nextPendingLimit,
+          nextCompletedLimit,
+      );
+      setBookings(result.items);
       setBookingsPage(result.pageNumber);
       setHasMoreBookings(result.hasMore);
     } catch (error: unknown) {
       setLoadError(authService.getErrorMessage(error));
     } finally {
-      setIsLoadingMoreBookings(false);
+      setLoadingSection(false);
     }
   };
 
   const displayedUsers = userFilter === 'clients' ? clients : coaches;
   const hasMoreActiveUsers = userFilter === 'clients' ? hasMoreClients : hasMoreCoaches;
   const isLoadingMoreActiveUsers = userFilter === 'clients' ? isLoadingMoreClients : isLoadingMoreCoaches;
-
-  const pendingBookings = useMemo(() => bookings.filter(isPendingBooking), [bookings]);
-  const completedBookings = useMemo(() => bookings.filter((booking) => !isPendingBooking(booking)), [bookings]);
 
   const handleCoachCreated = (coach: AuthUser) => {
     const createdUser: AdminUser = {
@@ -710,7 +780,7 @@ function AdminDashboardPage() {
                             </Box>
 
                             <Box sx={{ overflow: 'hidden' }}>
-                              <AnimatePresence mode="wait"  custom={userFilterDirection}>
+                              <AnimatePresence mode="wait" custom={userFilterDirection}>
                                 <motion.div
                                     key={userFilter}
                                     custom={userFilterDirection}
@@ -803,18 +873,20 @@ function AdminDashboardPage() {
                           <Stack spacing={4}>
                             {[
                               {
-                                key: 'pending',
+                                key: 'pending' as const,
                                 title: 'Reservas pendientes',
-                                items: pendingBookings,
-                                showLoadMore: hasMoreBookings && completedBookings.length === 0,
+                                items: visiblePendingBookings,
+                                showLoadMore: pendingLimit < pendingBookings.length || hasMoreBookings,
+                                isLoadingSection: isLoadingMorePending,
                               },
                               {
-                                key: 'completed',
+                                key: 'completed' as const,
                                 title: 'Reservas completadas',
-                                items: completedBookings,
-                                showLoadMore: hasMoreBookings && completedBookings.length > 0,
+                                items: visibleCompletedBookings,
+                                showLoadMore: completedLimit < completedBookings.length || hasMoreBookings,
+                                isLoadingSection: isLoadingMoreCompleted,
                               },
-                            ].map(({ key, title, items, showLoadMore }) => (
+                            ].map(({ key, title, items, showLoadMore, isLoadingSection }) => (
                                 <Box key={key}>
                                   <Typography sx={{ color: 'white', fontSize: 20, fontWeight: 900, mb: 2 }}>{title}</Typography>
                                   <StaggerGroup>
@@ -834,9 +906,9 @@ function AdminDashboardPage() {
                                             <Button
                                                 variant="contained"
                                                 disableElevation
-                                                disabled={isLoadingMoreBookings}
-                                                startIcon={isLoadingMoreBookings ? <CircularProgress size={18} color="inherit" /> : undefined}
-                                                onClick={() => void loadMoreBookings()}
+                                                disabled={isLoadingSection}
+                                                startIcon={isLoadingSection ? <CircularProgress size={18} color="inherit" /> : undefined}
+                                                onClick={() => void loadMoreBookingSection(key)}
                                                 sx={{ bgcolor: 'white', color: 'grey.900', fontWeight: 'bold', borderRadius: 3, textTransform: 'none', px: 4, py: 1, '&:hover': { bgcolor: 'grey.200' } }}
                                             >
                                               Más resultados
