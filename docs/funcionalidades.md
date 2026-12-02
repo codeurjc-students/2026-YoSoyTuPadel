@@ -30,63 +30,76 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
 1. **Autenticación, Nivelación inicial y Gestión de Perfiles:**
    
    Sistema de registro e inicio de sesión seguro. Durante el alta se valida previamente la disponibilidad de correo electrónico y apodo (`GET /api/v1/users/availability`), seguido de un asistente de cinco preguntas que asigna el nivel técnico inicial del jugador. En su perfil, el alumno visualiza una gráfica interactiva de la progresión de su nivel y puede editar sus datos, foto de perfil o eliminar su cuenta.
-   * Pantalla de registro
+   * Pantalla de registro y alguna del nuevo cuestionario
      
-     <img width="1261" height="855" alt="image" src="https://github.com/user-attachments/assets/150bb9c3-7d18-4c34-a1e1-36e17124d459" />
+<p><img width="1370" height="898" alt="image" src="https://github.com/user-attachments/assets/b2d1487a-feb6-4115-b482-a8c25c7fe30f" /></p>
+
+<p><img width="1307" height="902" alt="image" src="https://github.com/user-attachments/assets/075470a7-5544-4128-a259-8e8926505177" /></p>
+
+<p><img width="1327" height="917" alt="image" src="https://github.com/user-attachments/assets/2383672e-2f20-4a0e-bad6-6116f281ccb0" /></p>
+
+<p><img width="1311" height="916" alt="image" src="https://github.com/user-attachments/assets/8bf01fc1-cf1c-4382-b2cf-066debed1b68" /></p>
+
 
    * Pantalla de inicio de sesión
      
-     <img width="1316" height="810" alt="image" src="https://github.com/user-attachments/assets/b69f022a-3176-4b78-bdbc-cc79004701d2" />
+     <img width="1300" height="826" alt="image" src="https://github.com/user-attachments/assets/bdca052e-578f-4c24-a085-62d3b64d214c" />
+
 
    * Pantalla de perfil
      
-     <img width="1348" height="857" alt="image" src="https://github.com/user-attachments/assets/d8125928-1374-4a70-806f-311a3f244895" />
+       <img width="802" height="923" alt="image" src="https://github.com/user-attachments/assets/f63e7c84-707c-499c-ad59-da3e273b69d7" />
 
    * Pantalla de edición de perfil
   
-     <img width="1331" height="827" alt="image" src="https://github.com/user-attachments/assets/aa9d894a-425f-40e0-a022-5c4c1c4b029f" />
+     <img width="1302" height="912" alt="image" src="https://github.com/user-attachments/assets/e677796a-fe86-4e69-a472-06bef67c702c" />
 
 
 
-2. **Gestión Administrativa de Pistas y Palas (CRUD Completo):**
+2. **Gestión Administrativa de Pistas, Palas y Entrenadores (CRUD Completo):**
    
    El sistema cuenta con control total de inventario e instalaciones. Además de la visualización, el rol de Administrador puede crear nuevas pistas y palas, actualizar sus características (precio, imágenes, tipo) y eliminar registros del catálogo para mantener la oferta de la academia actualizada. De igual forma, tendrá un panel donde controlar tanto a los usuarios (pudiendo editarlos o eliminarlos) como las todas las reservas realizadas hasta el momento, pudiendo cancelarlas o eliminarlas.
 
    * Pantalla del panel de administración de un administrador (Usuarios)
 
-     <img width="1012" height="866" alt="image" src="https://github.com/user-attachments/assets/7e8dd806-e7a3-4f98-8f9f-b8bb92f29d51" />
+      <img width="1295" height="917" alt="image" src="https://github.com/user-attachments/assets/1c32713b-1e08-4f03-ac7d-874c35bb7ecb" />
 
 
    * Pantalla del panel de administración de un administrador (Reservas)
 
-     <img width="1041" height="907" alt="image" src="https://github.com/user-attachments/assets/eb6a0ad5-4f8f-4f3c-b923-618b849c6274" />
+     <img width="1280" height="915" alt="image" src="https://github.com/user-attachments/assets/2b876d44-9655-4029-bd2e-a931488c561f" />
 
 
    * Pantalla de creación de una pala
   
-     <img width="1372" height="907" alt="image" src="https://github.com/user-attachments/assets/015d60e2-e723-4961-91a5-41bf3be6b769" />
+     <img width="1348" height="926" alt="image" src="https://github.com/user-attachments/assets/2be65876-1ca4-44d9-9b0f-6e868cba0907" />
 
-  
+
+
    * Pantalla de edición de una pala
 
-     <img width="1352" height="782" alt="image" src="https://github.com/user-attachments/assets/30df4a9e-1676-4b45-98bb-9e4363b3b987" />
+     <img width="1300" height="808" alt="image" src="https://github.com/user-attachments/assets/8841ba91-7adc-49a7-8c0b-afce394feb16" />
 
-  
+
    * Pantalla de creación de una pista
 
-     <img width="1322" height="902" alt="image" src="https://github.com/user-attachments/assets/49e20418-b768-4813-9a60-125f3230a353" />
+     <img width="1332" height="915" alt="image" src="https://github.com/user-attachments/assets/2a1e2ac1-82f4-4c44-91e8-d0a20bfa5030" />
 
-  
+
    * Pantalla de edición de una pista
   
-     <img width="1296" height="761" alt="image" src="https://github.com/user-attachments/assets/66d406e7-d09b-49f5-a8cc-678bd0711dfe" />
+     <img width="1338" height="842" alt="image" src="https://github.com/user-attachments/assets/ba1e4dfb-ee8b-418a-a070-7f9371d63eab" />
+
 
   
    * Pantalla de edición de un usuario (Entrenador en este caso)
   
-     <img width="1358" height="902" alt="image" src="https://github.com/user-attachments/assets/d232ae60-585e-4f46-954d-e1397cb8efb6" />
+    <img width="1286" height="926" alt="image" src="https://github.com/user-attachments/assets/840f126e-df84-498b-b460-d8b3a2ef59cb" />
+
+   * Pantalla de creación de un entrenador
      
-    
+    <img width="1296" height="920" alt="image" src="https://github.com/user-attachments/assets/427356db-8cd6-4d6a-ba6c-7845fb6b1d82" />
+
 
 3. **Operaciones Principales (Reservas):**
 
@@ -94,48 +107,55 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
    
    * Pantalla de reserva de una pista
   
-     <img width="1337" height="711" alt="image" src="https://github.com/user-attachments/assets/2716fab0-61e0-4463-8aa5-868bf2795b1c" />
+     <img width="1756" height="922" alt="image" src="https://github.com/user-attachments/assets/028e3cce-8aaf-4a07-ab2e-7169ebb0e7dc" />
 
 
    * Pantalla de reserva de un entrenador
   
-     <img width="1355" height="792" alt="image" src="https://github.com/user-attachments/assets/04818303-7732-48b5-8669-dbac2df38b51" />
+     <img width="1398" height="912" alt="image" src="https://github.com/user-attachments/assets/f4353536-0217-4aff-a729-0fae5e0151b8" />
 
 
    * Pantalla de reserva de una pala
   
-     <img width="1370" height="651" alt="image" src="https://github.com/user-attachments/assets/8b6e82f1-1a50-4536-80bb-3eabfba3c8dc" />
+    <img width="1607" height="878" alt="image" src="https://github.com/user-attachments/assets/f7a68a88-0e50-433f-8d16-2bcbbcea20ec" />
 
 
-   * Pantalla de reservas de un usuario alumno
-  
-     <img width="1210" height="890" alt="image" src="https://github.com/user-attachments/assets/4ccda76a-f4cd-45f8-bedf-548369438d5e" />
 
+   * Panel "Mis Reservas" de un usuario
+
+    <img width="1217" height="911" alt="image" src="https://github.com/user-attachments/assets/6e6b62f6-7269-4b9c-b8d8-0fe30b81f813" />
+
+    * Panel de entrenador en el que gestionará las reservas que hayan contratado
+      <img width="1317" height="920" alt="image" src="https://github.com/user-attachments/assets/3a6e7eb1-52ee-4d55-a327-2e2b27833663" />
 
 
 4. **Visualización Pública de Catálogos:**
 
     Cualquier visitante puede explorar de forma paginada el catálogo de palas, la plantilla de entrenadores y la lista de pistas, además de visualizar la ubicación exacta de cada pista en un mapa (**Leaflet / OpenStreetMap**). Exigiéndole iniciar sesión si se desean ver los detalles de cada servicio.
 
-   * Catálogo de Palas
-
-     <img width="1022" height="902" alt="image" src="https://github.com/user-attachments/assets/1bb10ac9-c9f7-4d1d-85a0-d9edeb093b78" />
-
-
-   * Catálogo de Pistas
-
-     <img width="1021" height="903" alt="image" src="https://github.com/user-attachments/assets/98f67a90-b414-4bd5-adfd-9d169d16d94d" />
-
-
-   * Lista de entrenadores
+   * Catálogo de Palas:
   
-     <img width="1032" height="902" alt="image" src="https://github.com/user-attachments/assets/6d7d7a38-5c5c-4921-9eaa-39eb1a65114b" />
+  <img width="1131" height="922" alt="image" src="https://github.com/user-attachments/assets/60983b89-b63b-43cb-8ecb-5235067d92eb" />
 
-5. **Gestión de Nivel:** 
+
+
+* Catálogo de Entrenadores
+
+  <img width="1097" height="926" alt="image" src="https://github.com/user-attachments/assets/408070e9-841d-4537-b3f3-813035c51de4" />
+
+
+  
+* Catálogo de Pistas
+
+  <img width="1231" height="922" alt="image" src="https://github.com/user-attachments/assets/79f47f99-32bc-4b70-8ffd-fed5d112fc45" />
+
+4. **Gestión de Nivel:** 
 
     Permite a los usuarios con rol de **Entrenador** evaluar a los jugadores que han asistido a sus entrenamientos. El entrenador dispondrá de la capacidad de modificar el nivel del alumno para ajustarlo a su desempeño real, incluyendo la posibilidad de bajarle el nivel técnico en la plataforma si se considera necesario. Esto lo hará aplicando una calificación al entrenamiento de entre `0` y `10`.
 
-     * Pantalla de evaluación: 
+     * Pantalla de evaluación:
+       <img width="1606" height="907" alt="image" src="https://github.com/user-attachments/assets/90907056-5d7c-44b3-81e6-5e5ff06a16db" />
+
 
 ### ⏳ Funcionalidades Pendientes de Implementación
 
