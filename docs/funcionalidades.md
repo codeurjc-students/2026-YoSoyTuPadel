@@ -1,10 +1,10 @@
 # Funcionalidades y Roles de Usuario
 
 ## Funcionalidad para Tipos de Usuario
-- Usuario No Registrado: Podrá entrar en la página principal de la aplicación y podrá ver tanto el catálogo de palas, la lista de entrenadores y la lista de pistas disponibles, pero no podrá hacer uso de los servicios de la academia. Es decir, no podrá alquilar palas, no podrá contratar entrenadores ni reservar pistas, y obviamente no podrá entrar en la pantalla de perfil de usuario.
-- Usuario Registrado (Alumno): Podrá hacer lo mismo que el usuario no registrado pero teniendo acceso a los servicios de la plataforma tales como alquilar una pala, contratar a un entrenador, reservar una pista o entrar en su perfil, pudiendo modificarlo o incluso eliminar su cuenta.
-- Entrenador: El entrenador tendrá la capacidad para modificar el nivel de un alumno después de un entrenamiento con el mismo. De igual forma que el usuario, podrá entrar en su perfil con las mismas capacidades.
-- Administrador: El administrador podrá acceder a todas las pantallas de la aplicación y modificar el catálogo de palas y pistas. También tendrá la capacidad para modificar el nivel de un alumno o incluso eliminar su usuario.
+- **Usuario No Registrado**: Podrá entrar en la página principal de la aplicación y podrá ver tanto el catálogo de palas, como la lista de entrenadores y la lista de pistas disponibles, pero no podrá hacer uso de los servicios de la academia. Es decir, no podrá alquilar palas ni podrá contratar entrenadores ni reservar pistas, y obviamente no podrá entrar en la pantalla de perfil de usuario. Por último, tienen la capacidad de darse de alta completando el asistente de nivelación inicial.
+- **Usuario Registrado (Alumno)**: Podrá hacer lo mismo que el usuario no registrado pero teniendo acceso a los servicios de la plataforma tales como alquilar una pala (pudiendo devolverla), contratar a un entrenador, reservar una pista o entrar en su perfil, pudiendo modificarlo o incluso eliminar su cuenta y cancelar reservas.
+- **Entrenador:** Cuenta con un panel específico organizado por secciones donde consulta sus entrenamientos asignados y puede evaluar a los alumnos tras las sesiones completadas, recalculando su nivel técnico. También gestiona su propio perfil.
+- **Administrador:** Tiene acceso total a la plataforma para realizar operaciones CRUD sobre pistas (incluyendo coordenadas), palas y entrenadores (alta con imagen), filtrar usuarios por rol, eliminar cuentas y supervisar o cancelar cualquier reserva del club.
 
 ## 🔐 Permisos de usuario
 
@@ -15,21 +15,21 @@ La siguiente tabla detalla los permisos de los usuarios para las acciones princi
 | **Ver página de inicio / Info** | sí | sí | sí | sí |
 | **Ver página de palas, entrenadores o pistas** | sí | sí | sí | sí |
 | **Reservar pista / Alquilar pala / Contratar entrenador** | no | sí | no | no |
-| **Modificar nivel de un alumno** | no | no | sí | sí |
+| **Evaluar entrenamiento y actualizar nivel de un alumno** | no | no | sí | sí |
 | **Gestionar catálogo de palas y pistas (CRUD)**| no | no | no | sí |
 | **Ver / Modificar / Eliminar - Perfil** | no | sí | sí | sí |
 
 ## ⚙️ Funcionalidades Detalladas
 
-A continuación se detalla la lista de funcionalidades de la aplicación, indicando su estado de implementación en la versión 0.1.
+A continuación se detalla el conjunto de funcionalidades implementadas y operativas en la **versión 0.2** de la plataforma.
 
-### ✅ Funcionalidades Implementadas (Versión 0.1)
+### ✅ Funcionalidades Implementadas (Versión 0.2)
 
 Las funcionalidades básicas del sistema ya se encuentran completamente operativas en la plataforma, abarcando tanto la visualización pública como las operaciones transaccionales y de gestión integral.
 
-1. **Autenticación y Gestión de Perfiles:**
+1. **Autenticación, Nivelación inicial y Gestión de Perfiles:**
    
-   Sistema de registro e inicio de sesión seguro. Los usuarios registrados pueden acceder a su panel de perfil, modificar su información personal o eliminar su cuenta de la plataforma.
+   Sistema de registro e inicio de sesión seguro. Durante el alta se valida previamente la disponibilidad de correo electrónico y apodo (`GET /api/v1/users/availability`), seguido de un asistente de cinco preguntas que asigna el nivel técnico inicial del jugador. En su perfil, el alumno visualiza una gráfica interactiva de la progresión de su nivel y puede editar sus datos, foto de perfil o eliminar su cuenta.
    * Pantalla de registro
      
      <img width="1261" height="855" alt="image" src="https://github.com/user-attachments/assets/150bb9c3-7d18-4c34-a1e1-36e17124d459" />
@@ -50,7 +50,8 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
 
 2. **Gestión Administrativa de Pistas y Palas (CRUD Completo):**
    
-   El sistema cuenta con control total de inventario e instalaciones. Además de la visualización, el rol de Administrador puede crear nuevas pistas y palas, Actualizar sus características (precio, imágenes, tipo) y eliminar registros del catálogo para mantener la oferta de la academia actualizada. De igual forma, tendrá un padel donde controlar tanto a los usuarios (pudiendo editarlos o eliminarlos) como las todas las reservas realizadas hasta el momento, pudiendo cancelarlas o eliminarlas.
+   El sistema cuenta con control total de inventario e instalaciones. Además de la visualización, el rol de Administrador puede crear nuevas pistas y palas, actualizar sus características (precio, imágenes, tipo) y eliminar registros del catálogo para mantener la oferta de la academia actualizada. De igual forma, tendrá un panel donde controlar tanto a los usuarios (pudiendo editarlos o eliminarlos) como las todas las reservas realizadas hasta el momento, pudiendo cancelarlas o eliminarlas.
+
    * Pantalla del panel de administración de un administrador (Usuarios)
 
      <img width="1012" height="866" alt="image" src="https://github.com/user-attachments/assets/7e8dd806-e7a3-4f98-8f9f-b8bb92f29d51" />
@@ -88,8 +89,8 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
     
 
 3. **Operaciones Principales (Reservas):**
-   
-   El núcleo transaccional está funcional. Los alumnos pueden agendar reservas de pistas comprobando la disponibilidad en tiempo real, alquilar palas directamente desde el catálogo y contratar sesiones con los entrenadores disponibles. Se podrá reservar cualquier dia de las proximas dos semanas y en unas franjas horarias dependiendo si es una pista o un entrenamiento, ya que las pistas se alquilan en intervalos de una hora, mientras que con los entrenadores se reservan en intervalos de dos horas. Los alumnos también tendrán una pantalla donde ver todas sus reservas por tipos y podrán cancelarlas a su gusto.
+
+   Los alumnos pueden agendar partidos (`MATCH`, franjas de una hora) y entrenamientos con entrenador (`TRAINING`, franjas de dos horas) durante las próximas dos semanas comprobando disponibilidad en tiempo real, así como alquilar y devolver palas desde el catálogo. El backend aplica bloqueos pesimistas sobre pistas y entrenadores para impedir solapamientos concurrentes. En *Mis Reservas*, los alumnos filtran sus reservas por pestañas de tipo y estado con carga desacoplada. Tras impartir un entrenamiento, el entrenador asignado dispone de un diálogo de evaluación (`PATCH /api/v1/bookings/{id}/evaluation`) que ajusta asimétricamente el nivel del alumno entre `0` y `5`.
    
    * Pantalla de reserva de una pista
   
@@ -113,8 +114,9 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
 
 
 4. **Visualización Pública de Catálogos:**
-   
-   Cualquier cliente (registrado o anónimo) puede explorar de forma visual la lista completa de palas, la plantilla de entrenadores y la lista de las pistas existentes. Exigiendolé iniciar sesión si se desean ver los detalles.
+
+    Cualquier visitante puede explorar de forma paginada el catálogo de palas, la plantilla de entrenadores y la lista de pistas, además de visualizar la ubicación exacta de cada pista en un mapa (**Leaflet / OpenStreetMap**). Exigiéndole iniciar sesión si se desean ver los detalles de cada servicio.
+
    * Catálogo de Palas
 
      <img width="1022" height="902" alt="image" src="https://github.com/user-attachments/assets/1bb10ac9-c9f7-4d1d-85a0-d9edeb093b78" />
@@ -129,21 +131,22 @@ Las funcionalidades básicas del sistema ya se encuentran completamente operativ
   
      <img width="1032" height="902" alt="image" src="https://github.com/user-attachments/assets/6d7d7a38-5c5c-4921-9eaa-39eb1a65114b" />
 
+5. **Gestión de Nivel:** 
+
+    Permite a los usuarios con rol de **Entrenador** evaluar a los jugadores que han asistido a sus entrenamientos. El entrenador dispondrá de la capacidad de modificar el nivel del alumno para ajustarlo a su desempeño real, incluyendo la posibilidad de bajarle el nivel técnico en la plataforma si se considera necesario. Esto lo hará aplicando una calificación al entrenamiento de entre `0` y `10`.
+
+     * Pantalla de evaluación: 
 
 ### ⏳ Funcionalidades Pendientes de Implementación
 
 Las siguientes operaciones se desarrollarán en futuras iteraciones del proyecto.
-
-#### Intermedias Pendientes
-* **Gestión de Nivel:** Permite a los usuarios con rol de **Entrenador** evaluar a los jugadores que han asistido a sus entrenamientos. El entrenador dispondrá de la capacidad de modificar el nivel del alumno para ajustarlo a su desempeño real, incluyendo la posibilidad de bajarle el nivel técnico en la plataforma si se considera necesario.
-* **Nivelación inicial:** Permite a los usuarios iniciantes o no registrados en la aplicación adquirir un nivel inicial al registrarse, asignándoles un nivel determinado dependiendo de las respuestas del mismo a una serie de preguntas.
 
 #### Avanzadas Pendientes
 * **Sistema de Filtrado de Pistas:** Implementación de un filtro de búsqueda dinámico en la selección de pistas a reservar. Los usuarios podrán filtrar las pistas disponibles en tiempo real según distintos criterios como el precio o el tipo de pista (al aire libre o techado).
 
 ## 💻 Boceto de pantallas (Fase de Diseño)
 
-> Cabe destacar que todas estas pantallas son bocetos y durante el desarrollo de este proyecto pueden tener variaciones, es decir, no son definitivas.
+> Cabe destacar que todas estas pantallas corresponden a los bocetos iniciales de diseño previos a la implementación final.
 
 ### Pantalla de inicio de sesión o registro 
 En estas pantallas, los usuarios podrán iniciar sesión para hacer uso de los servicios que ofrece la aplicación de la academia o, por el contrario, registrarse si son usuarios no registrados: 

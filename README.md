@@ -1,8 +1,8 @@
-# 🎾 2026-YoSoyTuPadel:  Una aplicación web diseñada para digitalizar y gestionar la actividad diaria de una academia de pádel. 
+# 🎾 2026-YoSoyTuPadel: Una aplicación web diseñada para digitalizar y gestionar la actividad diaria de una academia de pádel.
 
-En su **versión 0.1**, la aplicación ofrece al usuario estudiante un catálogo funcional donde se pueden visualizar las pistas disponibles, consultar la plantilla de entrenadores de la academia y explorar el inventario de palas, pudiendo hacer reservas de todos ellos y pudiendo acceder tanto a su perfil como a una vista resumen de todas sus reservas, tanto pendientes como terminadas. Por otro lado los entrenadores podrán ver las reservas que tienen con el usuario correspondiente pudiendo cancelarlas. El administrador podrá acceder a los catálogos pudiendo editar, añadir y eliminar todas las entidades, cuenta también con su propdio padel de administración en el que puede ver y modificar cualquier usuario y reserva. Asentando así la base de la infraestructura técnica, la interfaz de usuario (SPA) y los pipelines automatizados de entrega continua.
+En su **versión 0.2**, la aplicación ofrece una interfaz renovada con **Material UI** y animaciones fluidas donde el usuario alumno puede explorar el catálogo paginado de palas, consultar la plantilla de entrenadores, visualizar las pistas disponibles junto con su ubicación en mapa interactivo y gestionar tanto sus reservas (partidos y entrenamientos) como su perfil personal, que incluye una gráfica de evolución de su nivel técnico. Por su parte, los entrenadores disponen de un panel por secciones para gestionar sus clases y evaluar el desempeño de los alumnos, recalculando su nivel de forma asimétrica. El administrador cuenta con control CRUD completo sobre pistas (incluyendo coordenadas geográficas), palas, entrenadores y usuarios (con filtrado por rol), además de la supervisión global de reservas.
 
-> 🚧 **Estado del proyecto:** La aplicación se encuentra en desarrollo activo continuo. Se siguen implementando mejoras y nuevas funcionalidades iterativamente.
+> 🚀 **Estado del proyecto:** Versión **0.2** funcional desplegable mediante contenedores Docker, con arquitectura SPA desacoplada, control de concurrencia en reservas y pipelines automatizados de CI/CD.
 
 ## 🎥 Vídeo de la Versión 0.1
 En el siguiente enlace se puede encontrar el vídeo que muestran las funcionalidades principales actuales, diferenciadas por los roles de usuario:
@@ -10,7 +10,7 @@ En el siguiente enlace se puede encontrar el vídeo que muestran las funcionalid
 [VÍDEO YoSoyTuPadel Versión 0.1](https://urjc-my.sharepoint.com/:v:/r/personal/v_candel_2020_alumnos_urjc_es/_layouts/15/stream.aspx?id=%2Fpersonal%2Fv%5Fcandel%5F2020%5Falumnos%5Furjc%5Fes%2FDocuments%2FEscritorio%2FURJC%2FTFG%2Fvideos%2FVideo%2Dv%2D0%2D1%2Emp4&share=cQoNsGeTuRSfQKf91wIG6jj1EgUCi2M3ho0hEdTc%5FuGKY1cEjw)
 
 
-## 📸 Capturas de Pantallas Principales (v0.1)
+## 📸 Capturas de Pantallas Principales (v0.2)
 * Vista principal o Menú:
   
   <img width="1117" height="833" alt="image" src="https://github.com/user-attachments/assets/c96beedb-304e-4ad4-b6ab-488bd89b3ef6" />
@@ -50,17 +50,20 @@ En el siguiente enlace se puede encontrar el vídeo que muestran las funcionalid
 
   <img width="1041" height="907" alt="image" src="https://github.com/user-attachments/assets/eb6a0ad5-4f8f-4f3c-b923-618b849c6274" />
 
+## ✨ Novedades Implementadas en la Versión 0.2
+* **Nivelación Inicial en el Registro:** Comprobación en tiempo real de disponibilidad de correo y apodo (`GET /api/v1/users/availability`) y cuestionario interactivo de cinco preguntas que calcula el nivel de partida del nuevo alumno.
+* **Evaluación de Entrenamientos y Progresión:** Los entrenadores y administradores pueden evaluar las sesiones completadas (`PATCH /api/v1/bookings/{id}/evaluation`), actualizando el nivel del alumno de forma asimétrica entre `0` y `5` y reflejándolo en una gráfica interactiva (**Recharts**) en su perfil.
+* **Mapas Interactivos de Pistas:** Geolocalización de cada pista mediante coordenadas configurables desde administración y visualización en mapas interactivos con **Leaflet / React-Leaflet** y **OpenStreetMap**.
+* **Rediseño Integral con Material UI y Control de Concurrencia:** Migración completa de la interfaz a **Material UI** y **Framer Motion**, renovación silenciosa de sesión ante expiración de token (`401`), vistas dedicadas para errores (`403`, `500`) y bloqueos pesimistas en base de datos para impedir reservas simultáneas solapadas.
 
-## 🔮 Próximas Funcionalidades
-Para las siguientes versiones se espera la implementación de las siguientes funcionalidades intermedias y avanzadas del sistema:
+## 🔮 Próximas Funcionalidades (Versión 1.0)
+Para la siguiente versión se abordará la funcionalidad avanzada pendiente:
+* **Sistema de Filtrado de Pistas (Funcionalidad Avanzada):** Implementación de un filtro de búsqueda dinámico en el catálogo de pistas que permita filtrar las instalaciones en tiempo real según criterios como el precio, la modalidad (`INDOOR` o `OUTDOOR`) y el tipo de superficie (`GLASS` o `WALL`).
 
-* **Gestión de Nivel (Funcionalidad Intermedia):** Permite a los usuarios con rol de Entrenador evaluar a los jugadores que han asistido a sus entrenamientos. El entrenador dispondrá de la capacidad de modificar el nivel del alumno para ajustarlo a su desempeño real, incluyendo la posibilidad de bajarle el nivel técnico en la plataforma si se considera necesario.
-* **Nivelación inicial (Funcionalidad Intermedia):** Permite a los usuarios iniciantes o no registrados en la aplicación adquirir un nivel inicial al registrarse, asignándoles un nivel determinado dependiendo de las respuestas del mismo a una serie de preguntas.
-* **Sistema de Filtrado de Pistas (Funcionalidad Avanzada):** Implementación de un filtro de búsqueda dinámico en la selección de pistas a reservar. Los usuarios podrán filtrar las pistas disponibles en tiempo real según distintos criterios como el precio o el tipo de pista (al aire libre o techado).
 
 ## 🛠️ Stack Tecnológico
 El desarrollo técnico se aborda bajo una arquitectura moderna SPA desacoplada:
-* **Frontend:** React, TypeScript, Vite, Node.js
+* **Frontend:** React, TypeScript, Vite, Node.js, Material UI (MUI), Framer Motion, Leaflet / React-Leaflet, Recharts
 * **Backend:** Java 21, Spring Boot 4.0.7 (API REST monolítica)
 * **Base de Datos:** MySQL
 * **Infraestructura:** Docker y Docker Compose
