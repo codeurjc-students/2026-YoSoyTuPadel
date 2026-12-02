@@ -81,7 +81,24 @@ Durante el desarrollo del proyecto se han utilizado herramientas de IA (**GitHub
 
 Para consultar ejemplos concretos y el detalle de uso de cada herramienta, puedes verlo en [AI_USAGE.md](./docs/AI_USAGE.md).
 
+## 🌐 Despliegue en Producción
+
+La aplicación está desplegada en **Railway** ejecutando la imagen Docker publicada en DockerHub junto con una base de datos **MySQL** gestionada:
+
+- **URL de la aplicación:** https://yosoytupadel.up.railway.app/
+- **Imagen Docker:** `vcandel/yosoytupadel:0.2` (o `:latest`)
+
+### Credenciales de prueba
+Al arrancar con `APP_LOAD_SAMPLE_DATA=true`, la base de datos se inicializa con datos de ejemplo para probar los distintos roles de la plataforma:
+
+| Rol | Correo electrónico | Contraseña |
+| :--- | :--- | :--- |
+| **Administrador** | admin@yosoytupadel.com | admin |
+| **Entrenador** | coach@yosoytupadel.com | coach|
+| **Usuario** | victor@alumno.com | pass |
+
 ---
+
 ## 🗂️ Índice de Documentación
 
 Toda la documentación técnica y el proceso de desarrollo del proyecto se encuentra dividida en la carpeta `/docs`:
