@@ -9,60 +9,46 @@ export interface LevelingQuestion {
     options: LevelingOption[];
 }
 
+const createQuestion = (id: string, title: string, labels: string[]): LevelingQuestion => ({
+    id,
+    title,
+    options: labels.map((label, score) => ({ score, label })),
+});
+
 export const INITIAL_LEVELING_QUESTIONS: LevelingQuestion[] = [
-    {
-        id: 'experience',
-        title: '¿Cuál es tu experiencia y frecuencia de juego?',
-        options: [
-            { score: 0, label: 'He jugado muy pocas veces (1 o 2 partidos sueltos).' },
-            { score: 1, label: 'Juego de forma ocasional (1 o 2 veces al mes) partidos informales.' },
-            { score: 2, label: 'Juego con regularidad (al menos 1 vez por semana) partidos amistosos.' },
-            { score: 3, label: 'Juego varias veces por semana y participo en pozos, ligas locales o torneos amateur.' },
-            { score: 4, label: 'Compito habitualmente en ligas federadas o torneos amateur de nivel medio-alto.' },
-        ],
-    },
-    {
-        id: 'groundstrokes',
-        title: '¿Cómo son tus golpes de fondo (derecha y revés)?',
-        options: [
-            { score: 0, label: 'Me cuesta golpear la bola correctamente y mantener un peloteo.' },
-            { score: 1, label: 'Devuelvo bolas lentas y centradas, pero fallo con frecuencia cuando el rival acelera.' },
-            { score: 2, label: 'Mantengo peloteos estables y empiezo a dirigir la bola hacia los lados o al centro.' },
-            { score: 3, label: 'Controlo dirección, profundidad y globos defensivos con comodidad.' },
-            { score: 4, label: 'Domino todo tipo de golpeos bajo presión para construir el punto desde atrás.' },
-        ],
-    },
-    {
-        id: 'walls',
-        title: '¿Cómo te desenvuelves en el juego con paredes?',
-        options: [
-            { score: 0, label: 'No sé calcular el bote en la pared y no me coordino muy bien cuando la bola pasa.' },
-            { score: 1, label: 'Devuelvo rebotes sencillos de pared de fondo si la bola viene despacio y frontal.' },
-            { score: 2, label: 'Defiendo bien la pared de fondo y empiezo a resolver rebotes en pared lateral.' },
-            { score: 3, label: 'Resuelvo dobles paredes, giros y bajadas de pared devolviéndola de forma exitosa.' },
-            { score: 4, label: 'Leo cualquier rebote de forma natural y ejecuto bajadas de pared agresivas.' },
-        ],
-    },
-    {
-        id: 'net',
-        title: '¿Cuál es tu dominio en la red?',
-        options: [
-            { score: 0, label: 'Evito subir a la red y no domino el golpe de volea.' },
-            { score: 1, label: 'Subo a la red en ocasiones, pero voleo sin control ni profundidad.' },
-            { score: 2, label: 'Mantengo la posición en la red con voleas básicas y devuelvo globos con bandejas.' },
-            { score: 3, label: 'Voleo con determinación, uso la bandeja para no perder la red y remato bolas claras.' },
-            { score: 4, label: 'Domino volea agresiva, bandeja, víbora y remate para definir los puntos.' },
-        ],
-    },
-    {
-        id: 'tactics',
-        title: '¿Cómo vas de saque, resto y posicionamiento?',
-        options: [
-            { score: 0, label: 'Desconozco las reglas de posicionamiento y cubro mi lado sin mucha coordinación.' },
-            { score: 1, label: 'Saco y resto con seguridad básica, pero me cuesta coordinar cuándo subir o bajar.' },
-            { score: 2, label: 'Subo a la red tras el saque y mantengo la posición en paralelo con mi compañero.' },
-            { score: 3, label: 'Resto con intención, cubro huecos y elijo bien cuándo atacar o defender.' },
-            { score: 4, label: 'Adapto la táctica según los rivales, varío direcciones y velocidades de saque.' },
-        ],
-    },
+    createQuestion('experience', '¿Cuál es tu experiencia y frecuencia de juego?', [
+        'He jugado muy pocas veces (1 o 2 partidos sueltos).',
+        'Juego de forma ocasional (1 o 2 veces al mes) partidos informales.',
+        'Juego con regularidad (al menos 1 vez por semana) partidos amistosos.',
+        'Juego varias veces por semana y participo en pozos, ligas locales o torneos amateur.',
+        'Compito habitualmente en ligas federadas o torneos amateur de nivel medio-alto.',
+    ]),
+    createQuestion('groundstrokes', '¿Cómo son tus golpes de fondo (derecha y revés)?', [
+        'Me cuesta golpear la bola correctamente y mantener un peloteo.',
+        'Devuelvo bolas lentas y centradas, pero fallo con frecuencia cuando el rival acelera.',
+        'Mantengo peloteos estables y empiezo a dirigir la bola hacia los lados o al centro.',
+        'Controlo dirección, profundidad y globos defensivos con comodidad.',
+        'Domino todo tipo de golpeos bajo presión para construir el punto desde atrás.',
+    ]),
+    createQuestion('walls', '¿Cómo te desenvuelves en el juego con paredes?', [
+        'No sé calcular el bote en la pared y no me coordino muy bien cuando la bola pasa.',
+        'Devuelvo rebotes sencillos de pared de fondo si la bola viene despacio y frontal.',
+        'Defiendo bien la pared de fondo y empiezo a resolver rebotes en pared lateral.',
+        'Resuelvo dobles paredes, giros y bajadas de pared devolviéndola de forma exitosa.',
+        'Leo cualquier rebote de forma natural y ejecuto bajadas de pared agresivas.',
+    ]),
+    createQuestion('net', '¿Cuál es tu dominio en la red?', [
+        'Evito subir a la red y no domino el golpe de volea.',
+        'Subo a la red en ocasiones, pero voleo sin control ni profundidad.',
+        'Mantengo la posición en la red con voleas básicas y devuelvo globos con bandejas.',
+        'Voleo con determinación, uso la bandeja para no perder la red y remato bolas claras.',
+        'Domino volea agresiva, bandeja, víbora y remate para definir los puntos.',
+    ]),
+    createQuestion('tactics', '¿Cómo vas de saque, resto y posicionamiento?', [
+        'Desconozco las reglas de posicionamiento y cubro mi lado sin mucha coordinación.',
+        'Saco y resto con seguridad básica, pero me cuesta coordinar cuándo subir o bajar.',
+        'Subo a la red tras el saque y mantengo la posición en paralelo con mi compañero.',
+        'Resto con intención, cubro huecos y elijo bien cuándo atacar o defender.',
+        'Adapto la táctica según los rivales, varío direcciones y velocidades de saque.',
+    ]),
 ];
