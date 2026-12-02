@@ -265,18 +265,18 @@ public class DataBaseInitializer implements CommandLineRunner {
             }
             Court court = courts.get(i % courts.size());
             User coach = coaches.get(i % coaches.size());
-            int offset = (i % 7) + 1;
+            long offset = (i % 7L) + 1L;
 
             // Future pending bookings
             bookings.add(new Booking(today.plusDays(offset), LocalTime.of(11, 0), LocalTime.of(12, 0),
                     court.getCourtPrice(), peer, court));
-            bookings.add(new Booking(today.plusDays(offset + 1), LocalTime.of(17, 0), LocalTime.of(18, 0),
+            bookings.add(new Booking(today.plusDays(offset + 1L), LocalTime.of(17, 0), LocalTime.of(18, 0),
                     coach.getSessionPrice(), peer, coach));
 
             // Past completed bookings (matches are always unrated; trainings alternate)
             String trainingScore = (i % 2 == 0) ? null : String.valueOf(6 + (i % 5));
-            bookings.add(completedTraining(today.minusDays(offset + 1), LocalTime.of(18, 0), peer, coach, trainingScore));
-            bookings.add(completedMatch(today.minusDays(offset + 2), LocalTime.of(19, 0), peer, court));
+            bookings.add(completedTraining(today.minusDays(offset + 1L), LocalTime.of(18, 0), peer, coach, trainingScore));
+            bookings.add(completedMatch(today.minusDays(offset + 2L), LocalTime.of(19, 0), peer, court));
         }
 
         bookingRepository.saveAll(bookings);
