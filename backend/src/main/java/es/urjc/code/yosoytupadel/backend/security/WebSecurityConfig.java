@@ -123,6 +123,12 @@ public class WebSecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/users/*/image").hasAnyRole("USER", "COACH", "ADMIN")
                 .requestMatchers("/api/v1/users/**").hasAnyRole("USER", "ADMIN")
 
+                // Blocks any other API route not covered above
+                .requestMatchers("/api/**").authenticated()
+
+                // Allows loading index.html for any GET route on the frontend (React Router)
+                .requestMatchers(HttpMethod.GET, "/**").permitAll()
+
                 .anyRequest().authenticated()
         );
 
