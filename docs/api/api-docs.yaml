@@ -168,7 +168,7 @@ paths:
         "401":
           description: Unauthorized
         "403":
-          description: Forbidden - Cannot delete for other users
+          description: Forbidden - Admin rights required
         "404":
           description: User or image not found
   /api/v1/rackets/{id}:
@@ -433,6 +433,66 @@ paths:
                 $ref: "#/components/schemas/UserDTO"
         "400":
           description: Invalid user data supplied
+  /api/v1/users/coaches:
+    get:
+      tags:
+      - user-controller
+      summary: Get a paginated list of all coaches
+      operationId: getAllCoachs
+      parameters:
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: Found the coaches
+          content:
+            application/json: {}
+    post:
+      tags:
+      - user-controller
+      summary: Create a new coach (Admin only)
+      operationId: createCoach
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                coach:
+                  $ref: "#/components/schemas/CoachCreateDTO"
+                image:
+                  type: string
+                  format: binary
+              required:
+              - coach
+      responses:
+        "201":
+          description: Coach created successfully
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserDTO"
+        "400":
+          description: Invalid coach data supplied
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserDTO"
+        "403":
+          description: Forbidden - Admin rights required
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserDTO"
+        "409":
+          description: Email is already in use
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserDTO"
   /api/v1/rackets:
     get:
       tags:
@@ -519,11 +579,17 @@ paths:
     get:
       tags:
       - booking-controller
-      summary: Get all bookings (Admin only)
+      summary: Get paginated bookings (Admin only)
       operationId: getAllBookings
+      parameters:
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
       responses:
         "200":
-          description: Found all bookings
+          description: Found bookings
           content:
             application/json: {}
         "401":
@@ -780,26 +846,101 @@ paths:
           description: Forbidden - Access denied
         "404":
           description: Booking not found
+  /api/v1/bookings/{id}/evaluation:
+    patch:
+      tags:
+      - booking-controller
+      summary: Evaluate a training booking and update the student's skill level
+      operationId: evaluateBooking
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: score
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Training evaluated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachBookingDTO"
+        "400":
+          description: Invalid score or booking cannot be evaluated
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden - Assigned coach required
+        "404":
+          description: Booking not found
+        "409":
+          description: Training already evaluated
   /api/v1/users:
     get:
       tags:
       - user-controller
-      summary: Get all users (Admin only)
+      summary: Get paginated users (Admin only)
       operationId: getAllUsers
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - USER
+          - COACH
+          - ADMIN
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
       responses:
         "200":
-          description: Found all users
+          description: Found users
           content:
             application/json: {}
         "401":
           description: Unauthorized
         "403":
           description: Forbidden - Admin rights required
+  /api/v1/users/{id}/progression:
+    get:
+      tags:
+      - user-controller
+      summary: Get a user's level progression
+      operationId: getUserProgression
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Progression retrieved
+          content:
+            application/json: {}
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden - Access denied
+        "404":
+          description: User not found
   /api/v1/users/{id}/bookings:
     get:
       tags:
       - user-controller
-      summary: Get all bookings for a specific user
+      summary: Get paginated bookings for a specific user
       operationId: getAllBookingsByUserId
       parameters:
       - name: id
@@ -816,6 +957,11 @@ paths:
           enum:
           - MATCH
           - TRAINING
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
       responses:
         "200":
           description: Found user bookings
@@ -842,23 +988,6 @@ paths:
                 $ref: "#/components/schemas/UserDTO"
         "401":
           description: Unauthorized
-  /api/v1/users/coaches:
-    get:
-      tags:
-      - user-controller
-      summary: Get a paginated list of all coaches
-      operationId: getAllCoachs
-      parameters:
-      - name: pageable
-        in: query
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          description: Found the coaches
-          content:
-            application/json: {}
   /api/v1/users/coaches/{id}:
     get:
       tags:
@@ -905,6 +1034,28 @@ paths:
           description: Forbidden - Not a coach
         "404":
           description: Coach or image not found
+  /api/v1/users/availability:
+    get:
+      tags:
+      - user-controller
+      summary: Check if email and nickname are available for registration
+      operationId: checkRegistrationAvailability
+      parameters:
+      - name: email
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: nickname
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Email and nickname are available
+        "409":
+          description: Email or nickname is already in use
   /api/v1/bookings/courts/{courtId}/availability:
     get:
       tags:
@@ -965,8 +1116,19 @@ paths:
     get:
       tags:
       - booking-controller
-      summary: Get all bookings for the authenticated coach
+      summary: Get paginated bookings for the authenticated coach
       operationId: getCoachBookings
+      parameters:
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
       responses:
         "200":
           description: Found coach bookings
@@ -1010,16 +1172,28 @@ components:
         name:
           type: string
           maxLength: 2147483647
-          minLength: 2
+          minLength: 4
         nickname:
           type: string
           maxLength: 2147483647
-          minLength: 2
+          minLength: 4
         email:
           type: string
         sessionPrice:
           type: number
           format: double
+        password:
+          type: string
+          maxLength: 2147483647
+          minLength: 8
+        skillLevel:
+          type: number
+          format: double
+          maximum: 3
+          minimum: 1
+      required:
+      - email
+      - name
     RacketDTO:
       type: object
       properties:
@@ -1061,6 +1235,12 @@ components:
           - WALL
         isAvailable:
           type: boolean
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
     UserDTO:
       type: object
       properties:
@@ -1101,9 +1281,47 @@ components:
         sessionPrice:
           type: number
           format: double
+        firstTimePlayer:
+          type: boolean
+          description: Whether this is the user's first time playing padel
+          writeOnly: true
+        levelingAnswers:
+          type: array
+          description: Answers (0-4) to the 5 initial leveling questions
+          items:
+            type: integer
+            format: int32
+          writeOnly: true
       required:
       - email
       - password
+    CoachCreateDTO:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 2147483647
+          minLength: 4
+        email:
+          type: string
+        password:
+          type: string
+          maxLength: 2147483647
+          minLength: 8
+        sessionPrice:
+          type: number
+          format: double
+        skillLevel:
+          type: number
+          format: double
+          maximum: 3
+          minimum: 1
+      required:
+      - email
+      - name
+      - password
+      - sessionPrice
+      - skillLevel
     BookingDTO:
       type: object
       properties:
@@ -1176,6 +1394,13 @@ components:
           type: string
         password:
           type: string
+    CoachBookingDTO:
+      type: object
+      properties:
+        booking:
+          $ref: "#/components/schemas/BookingDTO"
+        client:
+          $ref: "#/components/schemas/UserDTO"
     Pageable:
       type: object
       properties:

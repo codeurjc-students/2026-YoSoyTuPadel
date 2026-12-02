@@ -16,12 +16,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/me",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/me",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -38,16 +36,31 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users?page=0&size=10&role=COACH",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "type": "text"
+                },
+                {
+                  "key": "role",
+                  "value": "COACH",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -59,12 +72,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -81,12 +92,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/coaches?page=0&size=10",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/coaches?page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -116,7 +125,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n   \r\n    \"email\": \"beatriz@beatriz.com\",\r\n    \"password\": \"beatriz\",\r\n    \"role\": \"USER\"\r\n   \r\n}",
+              "raw": "{\r\n  \"name\": \"Beatriz Gómez\",\r\n  \"nickname\": \"beapadel\",\r\n  \"email\": \"beatriz@beatriz.com\",\r\n  \"password\": \"Password123!\",\r\n  \"firstTimePlayer\": false,\r\n  \"levelingAnswers\": [2, 3, 2, 1, 2]\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -124,12 +133,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/new",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/new",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -147,7 +154,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n   \r\n    \"email\": \"beatriz@beatriz.com\",\r\n    \"password\": \"beatriz\"\r\n   \r\n}",
+              "raw": "{\r\n   \r\n  \"email\": \"beatriz@beatriz.com\",\r\n  \"password\": \"Password123!\"\r\n\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -155,12 +162,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/auth/login",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/auth/login",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -177,14 +182,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/auth/logout",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "logout"
               ]
@@ -197,22 +201,11 @@
           "request": {
             "method": "POST",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/auth/refresh",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -228,22 +221,11 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"bookingDate\": \"2026-09-22\",\r\n  \"startTime\": \"17:00:00\",\r\n  \"endTime\": \"18:30:00\",\r\n  \"bookingPrice\": 20.0,\r\n  \"courtId\": 1\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/4/skill-level?change=0.5",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/4/skill-level?change=0.5",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -266,22 +248,11 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"bookingDate\": \"2026-09-22\",\r\n  \"startTime\": \"17:00:00\",\r\n  \"endTime\": \"18:30:00\",\r\n  \"bookingPrice\": 20.0,\r\n  \"courtId\": 1\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2/racket/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2/racket/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -299,29 +270,17 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n  \"bookingDate\": \"2026-09-22\",\r\n  \"startTime\": \"17:00:00\",\r\n  \"endTime\": \"18:30:00\",\r\n  \"bookingPrice\": 20.0,\r\n  \"courtId\": 1\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/4/racket-returned/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/4/racket",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "users",
                 "4",
-                "racket-returned",
-                "2"
+                "racket"
               ]
             }
           },
@@ -334,7 +293,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"name\": \"lola\",\r\n    \"nickname\": \"null\"\r\n   \r\n}",
+              "raw": "{\r\n  \"name\": \"Lola Martínez\",\r\n  \"nickname\": \"lolapadel\",\r\n  \"email\": \"lola@example.com\",\r\n  \"password\": \"NuevaPassword123!\",\r\n  \"skillLevel\": 2.25\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -342,12 +301,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -370,22 +327,16 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Vertex 05\",\r\n        \"brand\": \"Bullpadel\",\r\n        \"description\": \"Pala de pura potencia. Superficie rugosa.\",\r\n        \"pricePerDay\": 11\r\n    }"
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/4",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/1",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "users",
-                "4"
+                "1"
               ]
             }
           },
@@ -397,12 +348,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -431,12 +380,10 @@
               ]
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -454,12 +401,10 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -477,12 +422,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/coaches/3",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/coaches/3",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -500,12 +443,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/coaches/3/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/coaches/3/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -524,12 +465,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/users/2/bookings?type=TRAINING",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/users/2/bookings?type=TRAINING&page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -541,7 +480,137 @@
                 {
                   "key": "type",
                   "value": "TRAINING"
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "type": "text"
                 }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "CreateCoach",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"coach99\",\r\n    \"email\": \"coach99@ystp.com\",\r\n    \"skillLevel\": 1,\r\n    \"sessionPrice\": 35.0\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/coaches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "coaches"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "CheckAvailability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/availability?email =nuevo@example.com&nickname=jugadorNuevo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "email ",
+                  "value": "nuevo@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "nickname",
+                  "value": "jugadorNuevo",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GetUserProgression",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/2/progression",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "2",
+                "progression"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "CreateCoach",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "coach",
+                  "value": "{\n  \"name\": \"Carlos Ruiz\",\n  \"email\": \"carlos.coach@yosoytupadel.com\",\n  \"password\": \"CoachPassword123!\",\n  \"sessionPrice\": 25.0,\n  \"skillLevel\": 2.9\n}",
+                  "type": "text",
+                  "uuid": "02567366-8df4-4e1d-be56-85799b41c19b",
+                  "contentType": "application/json"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "uuid": "a6649c16-9395-466d-8eb3-53faeabe56ee",
+                  "src": "postman-cloud:///1f1edf14-480d-40b0-874a-2ae3ba172906"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/coaches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "coaches"
               ]
             }
           },
@@ -558,12 +627,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets?page=0&size=10",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets?page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -589,12 +656,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -620,12 +685,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -642,7 +705,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Vertex 05\",\r\n        \"brand\": \"Bullpadel\",\r\n        \"description\": \"Pala de pura potencia. Superficie rugosa.\",\r\n        \"pricePerDay\": 11\r\n    }",
+              "raw": "{\r\n        \"name\": \"Vertex 05\",\r\n        \"brand\": \"Bullpadel\",\r\n        \"description\": \"Pala de pura potencia. Superficie rugosa.\",\r\n        \"pricePerDay\": 11,\r\n        \"stock\":4\r\n    }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -650,12 +713,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -672,12 +733,10 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/5",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/5",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -694,12 +753,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -723,17 +780,15 @@
                   "key": "imageFile",
                   "type": "file",
                   "uuid": "127d46ab-2853-458a-973d-c392d779b882",
-                  "src": "/C:/Users/vcand/OneDrive - Universidad Rey Juan Carlos/Escritorio/URJC/TFG/2026-YoSoyTuPadel/backend/src/main/resources/static/images/profile-picture-default.jpg"
+                  "src": "/C:/Users/vcand/OneDrive - Universidad Rey Juan Carlos/Escritorio/URJC/TFG/2026-YoSoyTuPadel/backend/src/main/resources/static/images/adminProfilePicture.png"
                 }
               ]
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -751,12 +806,10 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/rackets/2/image",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/rackets/2/image",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -779,12 +832,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts?page=0&size=10",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts?page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -793,13 +844,11 @@
               "query": [
                 {
                   "key": "page",
-                  "value": "0",
-                  "type": "text"
+                  "value": "0"
                 },
                 {
                   "key": "size",
-                  "value": "10",
-                  "type": "text"
+                  "value": "10"
                 }
               ]
             }
@@ -812,12 +861,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -835,7 +882,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Mostoles\",\r\n        \"courtPrice\": 8.5,\r\n        \"type\": \"INDOOR\",\r\n        \"surface\": \"GLASS\"\r\n\r\n    }",
+              "raw": "{\r\n        \"name\": \"Mostoles\",\r\n        \"courtPrice\": 8.5,\r\n        \"type\": \"INDOOR\",\r\n        \"surface\": \"GLASS\",\r\n        \"isAvailable\": true,\r\n        \"latitude\": 40.3223,\r\n        \"longitude\": -3.8649\r\n\r\n    }",
               "options": {
                 "raw": {
                   "language": "json"
@@ -843,12 +890,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -865,7 +910,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Mostoles\",\r\n        \"courtPrice\": 8.5,\r\n        \"type\": \"INDOOR\",\r\n        \"surface\": \"GLASS\",\r\n        \"qualification\":4.32,\r\n        \"is_available\": false\r\n\r\n    }",
+              "raw": "{\r\n  \"name\": \"Mostoles\",\r\n  \"courtPrice\": 8.5,\r\n  \"type\": \"INDOOR\",\r\n  \"surface\": \"GLASS\",\r\n  \"isAvailable\": false,\r\n  \"latitude\": 40.3223,\r\n  \"longitude\": -3.8649\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -873,12 +918,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -895,12 +938,10 @@
             "method": "PATCH",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts/2/price?newPrice=33",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts/2/price?newPrice=33",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -923,17 +964,11 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Vertex 05\",\r\n        \"brand\": \"Bullpadel\",\r\n        \"description\": \"Pala de pura potencia. Superficie rugosa.\",\r\n        \"pricePerDay\": 11\r\n    }"
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/courts/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/courts/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -955,16 +990,26 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings?page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "bookings"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -976,12 +1021,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -999,7 +1042,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"bookingDate\": \"2026-09-22\",\r\n  \"startTime\": \"17:00:00\",\r\n  \"endTime\": \"18:30:00\",\r\n  \"bookingPrice\": 20.0,\r\n  \"courtId\": 1\r\n}",
+              "raw": "{\r\n  \"bookingDate\": \"2026-12-15\",\r\n  \"startTime\": \"17:00:00\",\r\n  \"endTime\": \"18:30:00\",\r\n  \"bookingPrice\": 20.0,\r\n  \"type\": \"TRAINING\",\r\n  \"userId\": 2,\r\n  \"coachId\": 3\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1007,12 +1050,10 @@
               }
             },
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -1027,22 +1068,11 @@
           "request": {
             "method": "PATCH",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/2",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/2",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -1058,17 +1088,11 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n        \"name\": \"Vertex 05\",\r\n        \"brand\": \"Bullpadel\",\r\n        \"description\": \"Pala de pura potencia. Superficie rugosa.\",\r\n        \"pricePerDay\": 11\r\n    }"
-            },
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/5",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/5",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -1085,17 +1109,27 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/coach",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/coach?page=0&size=10",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "bookings",
                 "coach"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "type": "text"
+                },
+                {
+                  "key": "size",
+                  "value": "10",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -1107,19 +1141,24 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/courts/1/availability",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/courts/3/availability?date=2026-12-15",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
                 "bookings",
                 "courts",
-                "1",
+                "3",
                 "availability"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-15",
+                  "type": "text"
+                }
               ]
             }
           },
@@ -1131,12 +1170,10 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "https://localhost:8443/api/v1/bookings/coaches/1/availability",
-              "protocol": "https",
+              "raw": "{{baseUrl}}/api/v1/bookings/coaches/1/availability",
               "host": [
-                "localhost"
+                "{{baseUrl}}"
               ],
-              "port": "8443",
               "path": [
                 "api",
                 "v1",
@@ -1148,8 +1185,66 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "EvaluateBooking",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bookings/2/evaluation?score=8",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bookings",
+                "2",
+                "evaluation"
+              ],
+              "query": [
+                {
+                  "key": "score",
+                  "value": "8",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": ""
     }
   ]
 }

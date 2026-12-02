@@ -5,51 +5,46 @@
 ### Pruebas Automáticas de Cliente y Servidor
 
 #### Servidor (Backend Java)
-* **Tipos de Pruebas:** Pruebas unitarias y de integración de API (JUnit 5, Mockito, MockMvc). Se incluyen validaciones *End-to-End* mediante navegador para los flujos principales. Se utilizan bases de datos efímeras (**Testcontainers**) para garantizar el aislamiento del estado en las pruebas de persistencia.* **Funcionalidades Probadas:**
-  * **Arranque y Configuración:** Validación de la carga correcta del contexto de Spring Boot.
-  * **Autenticación y Usuarios:** Verificación de creación, edición (control de emails duplicados), borrado y login de usuarios/entrenadores. Comprobación de roles y revocación de tokens tras el cambio de correo electrónico. Integración de login de administradores con redirección.
-  * **Reservas (Bookings):** Validación exhaustiva de la lógica de negocio para partidos y entrenamientos. Se impide reservar franjas pasadas, pistas cerradas, colisiones de horarios (tanto de pistas como de entrenadores) o peticiones sin autenticación. Verificación del filtrado, cancelación lógica, y la conversión automática de estado al transcurrir el horario establecido.
-  * **Catálogo de Pistas (Courts):** Pruebas de obtención paginada, gestión de respuestas HTTP (404 para pistas inexistentes), creación, edición de precios, y validación de las cabeceras de paginación (`size`, `page`).
-  * **Gestión de Material (Rackets):** Verificación del CRUD del catálogo, control concurrente del stock durante el alquiler, asociación/desvinculación con usuarios, manejo y procesamiento de imágenes (PNG, JPEG, GIF, WebP).
-  * **Pruebas de Sistema:** Validación de respuesta de las APIs para catálogos y flujos de navegador que simulan la selección de franjas horarias y el alquiler de material.
+* **Tipos de Pruebas:** Pruebas unitarias y de integración de API (JUnit 5, Mockito, MockMvc) junto con pruebas de sistema *End-to-End* mediante navegador (Selenium). Se utilizan bases de datos efímeras (**Testcontainers**) para garantizar el aislamiento del estado en las pruebas de persistencia.
+* **Funcionalidades Probadas:**
+  * **Arranque y Configuración:** Validación de la carga correcta del contexto de Spring Boot e idempotencia del inicializador de datos de prueba.
+  * **Autenticación, Nivelación y Usuarios:** Verificación de disponibilidad previa de email/apodo (`/users/availability`), alta con cuestionario de nivelación inicial, creación de entrenadores (`multipart`), edición, borrado, filtrado por rol y revocación/refresco de tokens JWT.
+  * **Reservas (Bookings) y Concurrencia:** Validación exhaustiva de la lógica de negocio para partidos y entrenamientos, bloqueos pesimistas ante peticiones concurrentes sobre pistas y entrenadores, cancelación lógica y conversión automática de estado al transcurrir el horario.
+  * **Evaluación y Progresión:** Pruebas del endpoint de evaluación de entrenamientos (`/bookings/{id}/evaluation`), restricción al entrenador asignado o administrador, cálculo asimétrico acotado entre `0` y `5` y consulta del historial de progresión (`/users/{id}/progression`).
+  * **Catálogo de Pistas y Material (Courts & Rackets):** Pruebas de obtención paginada, creación, edición de precios y coordenadas geográficas, control concurrente de stock de palas y procesamiento de imágenes.
     
 * **Captura del resumen de la ejecución de las pruebas del backend (Tras ejecutar `mvn clean test`):**
 
   <img width="1247" height="432" alt="image" src="https://github.com/user-attachments/assets/feee3aa5-df3e-4648-8bd8-ce18cd52e92f" />
 
-
 #### Cliente (Frontend React)
-* **Tipos de Pruebas:** Pruebas unitarias de componentes aislados y pruebas de integración de flujos completos (con inyección de contextos) utilizando **Vitest** y **React Testing Library**. Se emplea el uso de *FakeTimers* para fijar el reloj del sistema y hacer las pruebas temporales deterministas.
+* **Tipos de Pruebas:** Pruebas unitarias de componentes aislados y pruebas de integración de flujos completos (con inyección de contextos y componentes Material UI) utilizando **Vitest** y **React Testing Library**. Se emplea el uso de *FakeTimers* para fijar el reloj del sistema y estabilizar las pruebas temporales y asíncronas.
 * **Funcionalidades Probadas:**
-  * **Enrutado y Autorización:** Validación de la restricción de rutas privadas (redirección a `/403` por falta de permisos o al Login por falta de sesión), control de acceso a paneles administrativos y visualización del layout general.
-  * **Autenticación:** Comprobación del ciclo de vida del *AuthContext*, manejo del formulario de registro/login, propagación de errores HTTP convertidos a mensajes amigables, confirmación de cierre de sesión y bloqueo de hooks fuera de contexto.
-  * **Catálogo e Integración de Reservas:** Simulación del recorrido desde la visualización de pistas paginadas hasta la selección de horario. Se valida el bloqueo visual de horas pasadas o ya reservadas, y la gestión de conflictos devueltos por el servidor mostrando un error unificado en el modal de confirmación.
-  * **Gestión de Entrenadores:** Prueba de carga de listados con nivel FEP, reserva de bloques de dos horas y deshabilitación de franjas en colisión. Verificación de las pestañas exclusivas del panel del entrenador (citas pendientes vs clientes finalizados).
-  * **Historial y Material (Mi Perfil):** Comprobación de la separación de reservas (pendientes/finalizadas) con sus lógicas de paginación y ordenamiento independientes. Validación del flujo de alquiler de palas: deshabilitación de botones sin stock, deduplicación en el historial e intercepción de alquileres redundantes redirigiendo al usuario a su inventario actual.
-  * **Panel de Administración:** Verificación de permisos de edición avanzada, creación de pistas, subida de imágenes de material y cancelación forzosa de reservas ajenas.
+  * **Enrutado, Autorización y Errores:** Validación de la restricción de rutas privadas, redirección a vistas dedicadas de error (`403`, `404`, `5xx`), renovación silenciosa de token ante respuestas `401` y visualización del layout responsivo.
+  * **Autenticación y Nivelación Inicial:** Comprobación del ciclo de vida del *AuthContext*, validación previa de registro, asistente interactivo de nivelación inicial y manejo de mensajes de feedback.
+  * **Catálogo e Integración de Reservas:** Simulación del recorrido desde la visualización de pistas paginadas hasta la selección de horario, bloqueo de franjas ocupadas y gestión de conflictos concurrentes.
+  * **Gestión de Entrenadores y Evaluación:** Prueba de carga de listados, reserva de bloques de dos horas, pestañas exclusivas del panel del entrenador y diálogo de evaluación de entrenamientos.
+  * **Historial, Progresión y Material (Mi Perfil):** Comprobación de la separación de reservas por pestañas con carga desacoplada, renderizado de la gráfica de progresión de nivel y flujo completo de alquiler/devolución de palas.
+  * **Panel de Administración:** Verificación de permisos de edición avanzada, alta de entrenadores, gestión de coordenadas de pistas, filtrado de usuarios por rol y cancelación de reservas.
     
 * **Captura del resumen de la ejecución de las pruebas del frontend (Tras ejecutar `npm run test`):**
   
   <img width="850" height="156" alt="image" src="https://github.com/user-attachments/assets/cc97dbf8-2914-44c7-b74c-1cfee53f26aa" />
-
 
 ### Herramientas de Análisis Estático de Código
 El análisis estático de código se realiza de manera automática mediante la integración de **SonarCloud** en el flujo de CI, analizando el backend y el frontend por separado.
 
 * Captura del resumen del análisis de código del proyecto en SonarCloud (Backend):
 
- <img width="1382" height="586" alt="image" src="https://github.com/user-attachments/assets/b5abf346-b0b3-447c-93c4-bc871511e3bc" />
-
+ <img width="1382" height="586" alt="image" src="https://github.com/user-attachments/assets/b5abf346-b746-447c-93c4-bc871511e3bc" />
 
 * Captura del resumen del análisis de código del proyecto en SonarCloud (Frontend):
   
  <img width="1387" height="590" alt="image" src="https://github.com/user-attachments/assets/fc3f10f7-faa3-4552-9a23-241b1aa908ab" />
 
-
-* Captura del resumen de métricas del tamaño del código, se ha utilizado la herramienta **cloc** (ejecutando `cloc . --exclude-dir=node_modules,target,.git,dist,build`):
+* Captura del resumen de métricas del tamaño del código utilizando **cloc** (`cloc . --exclude-dir=node_modules,target,.git,dist,build`):
   
-  <img width="650" height="472" alt="image" src="https://github.com/user-attachments/assets/db17a3f5-f7d1-4263-8fea-bc84455f6de1" />
-
+  <img width="650" height="472" alt="image" src="https://github.com/user-attachments/assets/db17a3f5-f7d1-4623-8fea-bc84455f6de1" />
 
 ## Proceso de Desarrollo
 
@@ -65,12 +60,11 @@ Para la organización y seguimiento del trabajo se han utilizado las herramienta
     *   **`In review`:** Tareas cuyo código está completado y se encuentran en fase de revisión de código.
     *   **`Done`:** Funcionalidades e *issues* completamente finalizadas, validadas e integradas en la rama principal.
 
-* **Captura del tablero Kanban en GitHub Projects realizado hasta el momento:**
+* **Captura del tablero Kanban en GitHub Projects:**
   <img width="1890" height="860" alt="image" src="https://github.com/user-attachments/assets/8145224c-a7e7-46b5-8cc7-1fa3b62afe86" />
 
-
 ### Control de Versiones (GitHub)
-El control de versiones del software se ha gestionado mediante **GitHub**, alojando el código en un repositorio de GitHub.
+El control de versiones del software se ha gestionado mediante **GitHub**, alojando el código en el repositorio oficial del proyecto.
 
 *   **Estrategia de Ramas:**
     *   `main`: Contiene el código en producción, siempre estable y listo para su despliegue.
@@ -78,13 +72,13 @@ El control de versiones del software se ha gestionado mediante **GitHub**, aloja
     *   `feature/*`: Ramas efímeras creadas para desarrollar una funcionalidad o issue específica (ej. `feature/admin-usages`). Tras ser completadas y verificadas, se integran en `develop` mediante *Pull Requests* (PR).
     *   `fix/*`: Ramas destinadas a la corrección de errores.
 
-*   **Métricas de uso de Git:**
-    *   **Número total de commits:** 200
-    *   **Número de ramas creadas:** 25
-    *   **Pull Requests integradas:** 24
+*   **Métricas de uso de Git (hasta v0.1; actualizar con estadísticas finales de v0.2):**
+    *   **Número total de commits:** 200+
+    *   **Número de ramas creadas:** 25+
+    *   **Pull Requests integradas:** 24+
 
 ### Integración Continua (CI)
-Se han automatizado los flujos de integración continua a través de **GitHub Actions** (`.github/workflows/ci-basic.yml`). El flujo se dispara automáticamente ante cada *push* o *Pull Request* hacia la rama  `main`, ejecutando los siguientes pasos:
+Se han automatizado los flujos de integración continua a través de **GitHub Actions** (`.github/workflows/ci-basic.yml`). El flujo se dispara automáticamente ante cada *push* o *Pull Request* hacia la rama `main`, ejecutando los siguientes pasos:
 
 1.  **Checkout & Setup:** Descarga del código fuente y configuración de los entornos de ejecución (**Java JDK 21** y **Node.js**).
 2.  **Compilación y Tests de Backend:** Ejecución del comando Maven para validar la compilación y pasar la suite de pruebas unitarias y de integración.
@@ -104,4 +98,5 @@ El procedimiento de lanzamiento de versiones se realiza coordinando el código f
 3. Se actualiza nuevamente la rama principal a la siguiente versión iterativa en desarrollo (añadiendo el sufijo `-SNAPSHOT` en Maven).
 
 **Historial de Versiones:**
-* **v0.1 (10 de Octubre de 2026):** Versión inicial de la arquitectura. Incluye las operaciones CRUD de todas las entidades e implementación de todo el pipeline CI/CD.
+* **v0.1 (10 de Octubre de 2026):** Versión inicial de la arquitectura. Incluye las operaciones CRUD de todas las entidades e implementación del pipeline CI/CD.
+* **v0.2 (2 de Diciembre de 2026):** Migración completa de la interfaz a Material UI y Framer Motion, nivelación inicial en el registro, evaluación de entrenamientos con gráfica de progresión en Recharts, mapas interactivos de pistas con Leaflet/OpenStreetMap, paginación en servidor y bloqueos pesimistas de concurrencia en reservas.
