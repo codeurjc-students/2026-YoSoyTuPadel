@@ -69,8 +69,16 @@ El desarrollo técnico se aborda bajo una arquitectura moderna SPA desacoplada:
 * **Infraestructura:** Docker y Docker Compose
 * **Calidad y CI/CD:** GitHub Actions, JUnit 5, Vitest, Testcontainers, SonarCloud
 
----
 
+## 🤖 Uso de Herramientas de IA
+Durante el desarrollo del proyecto se han utilizado herramientas de IA (**GitHub Copilot** integrado en IntelliJ IDEA y **Google Gemini**) como apoyo técnico bajo revisión y control manual:
+* **Desarrollo y Arquitectura:** Resolución de dudas conceptuales (bloqueos pesimistas en JPA, cookies JWT/CORS), consultas puntuales de sintaxis en Material UI, `Leaflet` y `Recharts`, y autocompletado de código repetitivo.
+* **Pruebas e Infraestructura:** Interpretación de trazas de error en `Docker`, `Testcontainers`, `Vitest` y `GitHub Actions`, así como sugerencia de casos de validación repetitivos a partir de tests existentes.
+* **Documentación:** Generación de plantillas en Markdown y revisión de coherencia técnica.
+
+Para consultar ejemplos concretos y el detalle de uso de cada herramienta, puedes verlo en [AI_USAGE.md](./docs/AI_USAGE.md).
+
+---
 ## 🗂️ Índice de Documentación
 
 Toda la documentación técnica y el proceso de desarrollo del proyecto se encuentra dividida en la carpeta `/docs`:
