@@ -12,43 +12,46 @@ En el siguiente enlace se puede encontrar el vídeo que muestran las funcionalid
 
 ## 📸 Capturas de Pantallas Principales (v0.2)
 * Vista principal o Menú:
-  
-  <img width="1117" height="833" alt="image" src="https://github.com/user-attachments/assets/c96beedb-304e-4ad4-b6ab-488bd89b3ef6" />
+  <img width="1113" height="906" alt="image" src="https://github.com/user-attachments/assets/4db8ca8a-f5a8-4a31-a2d2-4b124ade6c73" />
+
 
 
 * Catálogo de Palas:
   
-  <img width="1066" height="906" alt="image" src="https://github.com/user-attachments/assets/6db1487e-630c-4883-916a-6dd6bbd9f94b" />
+  <img width="1131" height="922" alt="image" src="https://github.com/user-attachments/assets/60983b89-b63b-43cb-8ecb-5235067d92eb" />
+
 
 
 * Catálogo de Entrenadores
 
-  <img width="1063" height="908" alt="image" src="https://github.com/user-attachments/assets/3c57e6bf-397c-4b13-8d93-ea9282d64a8e" />
+  <img width="1097" height="926" alt="image" src="https://github.com/user-attachments/assets/408070e9-841d-4537-b3f3-813035c51de4" />
+
 
   
 * Catálogo de Pistas
 
-  <img width="1066" height="907" alt="image" src="https://github.com/user-attachments/assets/2cea9cb3-40e5-4f60-ac17-1fdbcfde7687" />
+  <img width="1231" height="922" alt="image" src="https://github.com/user-attachments/assets/79f47f99-32bc-4b70-8ffd-fed5d112fc45" />
 
 
 * Perfil de usuario
 
-  <img width="1363" height="862" alt="image" src="https://github.com/user-attachments/assets/2e557afb-751e-4c7f-a6d4-254b9e166358" />
+  <img width="802" height="923" alt="image" src="https://github.com/user-attachments/assets/f63e7c84-707c-499c-ad59-da3e273b69d7" />
 
 
 * Panel "Mis Reservas" de un usuario
 
-  <img width="1243" height="897" alt="image" src="https://github.com/user-attachments/assets/32bc3ff2-e7b4-44cc-a9cc-6beab20a2b57" />
+  <img width="1217" height="911" alt="image" src="https://github.com/user-attachments/assets/6e6b62f6-7269-4b9c-b8d8-0fe30b81f813" />
 
 
 * Panel de administración de un administrador (Usuarios)
 
-  <img width="1012" height="866" alt="image" src="https://github.com/user-attachments/assets/7e8dd806-e7a3-4f98-8f9f-b8bb92f29d51" />
+  <img width="1295" height="917" alt="image" src="https://github.com/user-attachments/assets/1c32713b-1e08-4f03-ac7d-874c35bb7ecb" />
 
 
 * Panel de administración de un administrador (Reservas)
 
-  <img width="1041" height="907" alt="image" src="https://github.com/user-attachments/assets/eb6a0ad5-4f8f-4f3c-b923-618b849c6274" />
+  <img width="1280" height="915" alt="image" src="https://github.com/user-attachments/assets/2b876d44-9655-4029-bd2e-a931488c561f" />
+
 
 ## ✨ Novedades Implementadas en la Versión 0.2
 * **Nivelación Inicial en el Registro:** Comprobación en tiempo real de disponibilidad de correo y apodo (`GET /api/v1/users/availability`) y cuestionario interactivo de cinco preguntas que calcula el nivel de partida del nuevo alumno.
