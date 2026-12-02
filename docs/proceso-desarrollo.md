@@ -15,12 +15,13 @@
     
 * **Captura del resumen de la ejecución de las pruebas del backend (Tras ejecutar `mvn clean test`):**
 
-  <img width="1247" height="432" alt="image" src="https://github.com/user-attachments/assets/feee3aa5-df3e-4648-8bd8-ce18cd52e92f" />
+  <img width="1632" height="560" alt="image" src="https://github.com/user-attachments/assets/b26888ea-a18e-400c-b6c2-5b4e45804964" />
+
 
 #### Cliente (Frontend React)
 * **Tipos de Pruebas:** Pruebas unitarias de componentes aislados y pruebas de integración de flujos completos (con inyección de contextos y componentes Material UI) utilizando **Vitest** y **React Testing Library**. Se emplea el uso de *FakeTimers* para fijar el reloj del sistema y estabilizar las pruebas temporales y asíncronas.
 * **Funcionalidades Probadas:**
-  * **Enrutado, Autorización y Errores:** Validación de la restricción de rutas privadas, redirección a vistas dedicadas de error (`403`, `404`, `5xx`), renovación silenciosa de token ante respuestas `401` y visualización del layout responsivo.
+  * **Enrutado, Autorización y Errores:** Validación de la restricción de rutas privadas, redirección a vistas dedicadas de error (`403`, `404`, `500`), renovación silenciosa de token ante respuestas `401` y visualización del layout responsivo.
   * **Autenticación y Nivelación Inicial:** Comprobación del ciclo de vida del *AuthContext*, validación previa de registro, asistente interactivo de nivelación inicial y manejo de mensajes de feedback.
   * **Catálogo e Integración de Reservas:** Simulación del recorrido desde la visualización de pistas paginadas hasta la selección de horario, bloqueo de franjas ocupadas y gestión de conflictos concurrentes.
   * **Gestión de Entrenadores y Evaluación:** Prueba de carga de listados, reserva de bloques de dos horas, pestañas exclusivas del panel del entrenador y diálogo de evaluación de entrenamientos.
@@ -29,22 +30,26 @@
     
 * **Captura del resumen de la ejecución de las pruebas del frontend (Tras ejecutar `npm run test`):**
   
-  <img width="850" height="156" alt="image" src="https://github.com/user-attachments/assets/cc97dbf8-2914-44c7-b74c-1cfee53f26aa" />
+  <img width="1057" height="125" alt="image" src="https://github.com/user-attachments/assets/f242439d-6ad3-43d3-b193-211298f96471" />
+
 
 ### Herramientas de Análisis Estático de Código
 El análisis estático de código se realiza de manera automática mediante la integración de **SonarCloud** en el flujo de CI, analizando el backend y el frontend por separado.
 
 * Captura del resumen del análisis de código del proyecto en SonarCloud (Backend):
 
- <img width="1382" height="586" alt="image" src="https://github.com/user-attachments/assets/b5abf346-b746-447c-93c4-bc871511e3bc" />
+<img width="1027" height="457" alt="image" src="https://github.com/user-attachments/assets/8a7b9b5f-b861-43f3-9712-e1329fc5fec1" />
+
 
 * Captura del resumen del análisis de código del proyecto en SonarCloud (Frontend):
   
- <img width="1387" height="590" alt="image" src="https://github.com/user-attachments/assets/fc3f10f7-faa3-4552-9a23-241b1aa908ab" />
+ <img width="1035" height="457" alt="image" src="https://github.com/user-attachments/assets/73c6ea99-b477-4472-9701-bb6967bc76d7" />
+
 
 * Captura del resumen de métricas del tamaño del código utilizando **cloc** (`cloc . --exclude-dir=node_modules,target,.git,dist,build`):
   
-  <img width="650" height="472" alt="image" src="https://github.com/user-attachments/assets/db17a3f5-f7d1-4623-8fea-bc84455f6de1" />
+  <img width="801" height="467" alt="image" src="https://github.com/user-attachments/assets/7b93896f-8dd8-4f71-9fcc-e5ef2837c63e" />
+
 
 ## Proceso de Desarrollo
 
@@ -61,7 +66,8 @@ Para la organización y seguimiento del trabajo se han utilizado las herramienta
     *   **`Done`:** Funcionalidades e *issues* completamente finalizadas, validadas e integradas en la rama principal.
 
 * **Captura del tablero Kanban en GitHub Projects:**
-  <img width="1890" height="860" alt="image" src="https://github.com/user-attachments/assets/8145224c-a7e7-46b5-8cc7-1fa3b62afe86" />
+<img width="1677" height="853" alt="image" src="https://github.com/user-attachments/assets/c8576538-c11c-48c6-8465-7434c07ebf82" />
+
 
 ### Control de Versiones (GitHub)
 El control de versiones del software se ha gestionado mediante **GitHub**, alojando el código en el repositorio oficial del proyecto.
