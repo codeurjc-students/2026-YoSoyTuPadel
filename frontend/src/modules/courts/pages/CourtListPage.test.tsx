@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../../auth/context/authContext';
@@ -18,6 +19,7 @@ vi.mock('../services/courtService', async (importOriginal) => {
 });
 
 vi.mock('../components/CourtMiniMap', () => ({
+  courtMarkerIcon: {},
   default: ({
               latitude,
               longitude,
@@ -38,6 +40,29 @@ vi.mock('../components/CourtMiniMap', () => ({
         {name}
       </div>
   ),
+}));
+
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }: { children: ReactNode }) => (
+      <div data-testid="picker-map">{children}</div>
+  ),
+  TileLayer: () => null,
+  useMap: () => ({
+    getZoom: () => 15,
+    flyTo: vi.fn(),
+  }),
+  useMapEvents: (handlers: {
+    click?: (event: { latlng: { lat: number; lng: number } }) => void;
+  }) => (
+      <button
+          type="button"
+          data-testid="simulate-map-click"
+          onClick={() => handlers.click?.({ latlng: { lat: 40.4153, lng: -3.6844 } })}
+      >
+        Seleccionar en mapa
+      </button>
+  ),
+  Marker: () => <div data-testid="picker-marker" />,
 }));
 
 const getCourtsMock = vi.mocked(courtService.getCourts);
@@ -80,11 +105,11 @@ const defaultAuth: AuthContextValue = {
 
 function renderCourtList(authValue: AuthContextValue = defaultAuth) {
   return render(
-    <MemoryRouter>
-      <AuthContext.Provider value={authValue}>
-        <CourtListPage />
-      </AuthContext.Provider>
-    </MemoryRouter>,
+      <MemoryRouter>
+        <AuthContext.Provider value={authValue}>
+          <CourtListPage />
+        </AuthContext.Provider>
+      </MemoryRouter>,
   );
 }
 
@@ -168,10 +193,9 @@ describe('CourtListPage', () => {
       type: 'INDOOR',
       surface: 'GLASS',
       isAvailable: true,
-    } as any);
+    });
     renderCourtList({ ...defaultAuth, user: adminUser });
 
-    // Open modal
     const newButton = await screen.findByRole('button', { name: /Nueva pista/i });
     fireEvent.click(newButton);
 
@@ -180,7 +204,6 @@ describe('CourtListPage', () => {
 
     fireEvent.change(screen.getByLabelText(/Precio por hora/i), { target: { value: '20' } });
 
-    // Submit form
     fireEvent.click(screen.getByRole('button', { name: /Continuar/i }));
     const confirmButton = await screen.findByRole('button', { name: /Confirmar/i });
     fireEvent.click(confirmButton);
@@ -228,13 +251,13 @@ describe('CourtListPage', () => {
     expect(maps[0]).toHaveAttribute('data-interactive', 'false');
   });
 
-  it('validates coordinate pairs and sends latitude and longitude when creating a court', async () => {
+  it('extracts coordinates from a Google Maps link or map click when creating a court', async () => {
     getCourtsMock.mockResolvedValue(successfulResponse);
     vi.mocked(courtService.createCourt).mockResolvedValue({
       id: 3,
       name: 'Pista Retiro',
       courtPrice: 18,
-      type: 'OUTDOOR',
+      type: 'INDOOR',
       surface: 'GLASS',
       isAvailable: true,
       latitude: 40.4153,
@@ -246,13 +269,16 @@ describe('CourtListPage', () => {
     fireEvent.change(await screen.findByLabelText(/Nombre/i), { target: { value: 'Pista Retiro' } });
     fireEvent.change(screen.getByLabelText(/Precio por hora/i), { target: { value: '18' } });
 
-    // Si solo se rellena una coordenada, muestra error y bloquea el avance
-    fireEvent.change(screen.getByLabelText(/Latitud/i), { target: { value: '40.4153' } });
-    expect(screen.getByText('Introduce tanto la latitud como la longitud, o deja ambas vacías.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continuar/i })).toBeDisabled();
+    const mapsLinkInput = screen.getByLabelText(/Enlace de Google Maps/i);
+    fireEvent.change(mapsLinkInput, { target: { value: 'https://maps.app.goo.gl/invalido' } });
+    expect(screen.getByText(/No se pudieron extraer coordenadas/i)).toBeInTheDocument();
 
-    // Al completar la longitud, habilita y envía ambas como números
-    fireEvent.change(screen.getByLabelText(/Longitud/i), { target: { value: '-3.6844' } });
+    fireEvent.change(mapsLinkInput, {
+      target: { value: 'https://www.google.com/maps/@40.4153,-3.6844,17z' },
+    });
+    expect(screen.queryByText(/No se pudieron extraer coordenadas/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Limpiar ubicación/i })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /Continuar/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Confirmar/i }));
 

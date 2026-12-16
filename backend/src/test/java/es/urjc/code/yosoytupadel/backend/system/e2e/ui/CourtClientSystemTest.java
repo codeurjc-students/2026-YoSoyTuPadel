@@ -70,4 +70,20 @@ class CourtClientSystemTest extends ClientSystemTestSupport {
                 .contains("ESTADO")
                 .contains("Disponible");
     }
+
+    @Test
+    void shouldDisplayInteractiveMapAndDirectionsWhenCourtHasCoordinates() {
+        Court locatedCourt = new Court("Pista Retiro", 18.0, CourtType.OUTDOOR, SurfaceType.GLASS, 40.4153, -3.6844);
+        locatedCourt.setIsAvailable(true);
+        Court saved = courtRepository.save(locatedCourt);
+
+        login("player@example.com", "password");
+        openPath("/courts/" + saved.getId());
+        waitForText("Pista Retiro");
+        waitForText("Cómo llegar");
+
+        assertThat(driver.findElements(By.cssSelector(".leaflet-container"))).isNotEmpty();
+        String directionsHref = driver.findElement(By.partialLinkText("Cómo llegar")).getAttribute("href");
+        assertThat(directionsHref).contains("40.4153,-3.6844");
+    }
 }

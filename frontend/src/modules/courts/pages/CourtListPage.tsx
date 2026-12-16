@@ -23,6 +23,7 @@ import {
 } from '../../core/components/MotionPrimitives';
 import { courtService, parseCoordinates, type PreCourtDTO } from '../services/courtService';
 import CourtMap from '../components/CourtMiniMap';
+import CourtLocationPicker from '../components/CourtLocationPicker';
 
 const PAGE_SIZE = 9;
 
@@ -277,47 +278,43 @@ function CourtListPage() {
                 creating={creating}
                 submitDisabled={isFormInvalid}
                 successMessage={successMessage}
+                maxWidth="md"
                 onClose={() => setCreateOpen(false)}
                 onRequestConfirm={() => setConfirmCreate(true)}
                 onCloseConfirm={() => setConfirmCreate(false)}
                 onConfirm={() => void handleCreate()}
                 onCloseSuccess={() => setSuccessMessage(null)}
             >
-                <TextField label="Nombre" value={createForm.name} onChange={(event) => setCreateForm((current) => ({ ...current, name: event.target.value }))} fullWidth />
-                <TextField label="Precio por hora" type="number" value={createForm.courtPrice} onChange={(event) => setCreateForm((current) => ({ ...current, courtPrice: event.target.value }))} slotProps={{ htmlInput: { min: 0, step: 0.01 } }} fullWidth />
-                <TextField select label="Tipo" value={createForm.type} onChange={(event) => setCreateForm((current) => ({ ...current, type: event.target.value }))} fullWidth>
-                    <MenuItem value="INDOOR">INDOOR</MenuItem>
-                    <MenuItem value="OUTDOOR">OUTDOOR</MenuItem>
-                </TextField>
-                <TextField select label="Superficie" value={createForm.surface} onChange={(event) => setCreateForm((current) => ({ ...current, surface: event.target.value }))} fullWidth>
-                    <MenuItem value="GLASS">GLASS</MenuItem>
-                    <MenuItem value="WALL">WALL</MenuItem>
-                </TextField>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                    <TextField
-                        label="Latitud (opcional)"
-                        type="number"
-                        placeholder="Ej. 40.3358"
-                        value={createForm.latitude}
-                        onChange={(event) => setCreateForm((current) => ({ ...current, latitude: event.target.value }))}
-                        slotProps={{ htmlInput: { min: -90, max: 90, step: 'any' } }}
-                        fullWidth
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gridTemplateColumns: { xs: '1fr', md: '1fr 1.15fr' },
+                        gap: { xs: 2.5, md: 3 },
+                        alignItems: 'stretch',
+                    }}
+                >
+                    <Stack spacing={2} sx={{ justifyContent: 'space-between' }}>
+                        <TextField label="Nombre" value={createForm.name} onChange={(event) => setCreateForm((current) => ({ ...current, name: event.target.value }))} fullWidth />
+                        <TextField label="Precio por hora" type="number" value={createForm.courtPrice} onChange={(event) => setCreateForm((current) => ({ ...current, courtPrice: event.target.value }))} slotProps={{ htmlInput: { min: 0, step: 0.01 } }} fullWidth />
+                        <TextField select label="Modalidad" value={createForm.type} onChange={(event) => setCreateForm((current) => ({ ...current, type: event.target.value }))} fullWidth>
+                            <MenuItem value="INDOOR">INDOOR</MenuItem>
+                            <MenuItem value="OUTDOOR">OUTDOOR</MenuItem>
+                        </TextField>
+                        <TextField select label="Tipo de superficie" value={createForm.surface} onChange={(event) => setCreateForm((current) => ({ ...current, surface: event.target.value }))} fullWidth>
+                            <MenuItem value="GLASS">CRISTAL</MenuItem>
+                            <MenuItem value="WALL">MURO</MenuItem>
+                        </TextField>
+                    </Stack>
+
+                    <CourtLocationPicker
+                        latitudeInput={createForm.latitude}
+                        longitudeInput={createForm.longitude}
+                        error={parsedCreateCoords.error}
+                        onChange={(latitude, longitude) =>
+                            setCreateForm((current) => ({ ...current, latitude, longitude }))
+                        }
                     />
-                    <TextField
-                        label="Longitud (opcional)"
-                        type="number"
-                        placeholder="Ej. -3.8767"
-                        value={createForm.longitude}
-                        onChange={(event) => setCreateForm((current) => ({ ...current, longitude: event.target.value }))}
-                        slotProps={{ htmlInput: { min: -180, max: 180, step: 'any' } }}
-                        fullWidth
-                    />
-                </Stack>
-                {parsedCreateCoords.error && (
-                    <Typography variant="caption" color="error" sx={{ fontWeight: 600 }}>
-                        {parsedCreateCoords.error}
-                    </Typography>
-                )}
+                </Box>
                 {createError && <Alert severity="error">{createError}</Alert>}
             </AdminCreateDialog>
         </CatalogPageLayout>

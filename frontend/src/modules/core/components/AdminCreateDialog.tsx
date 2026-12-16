@@ -8,6 +8,7 @@ import {
     DialogTitle,
     Snackbar,
     Stack,
+    type Breakpoint,
 } from '@mui/material';
 
 interface AdminCreateDialogProps {
@@ -18,6 +19,7 @@ interface AdminCreateDialogProps {
     creating: boolean;
     submitDisabled: boolean;
     successMessage: string | null;
+    maxWidth?: false | Breakpoint;
     onClose: () => void;
     onRequestConfirm: () => void;
     onCloseConfirm: () => void;
@@ -57,6 +59,7 @@ export function AdminCreateDialog({
                                       creating,
                                       submitDisabled,
                                       successMessage,
+                                      maxWidth = 'sm',
                                       onClose,
                                       onRequestConfirm,
                                       onCloseConfirm,
@@ -70,7 +73,7 @@ export function AdminCreateDialog({
                 open={open}
                 onClose={() => !creating && onClose()}
                 fullWidth
-                maxWidth="sm"
+                maxWidth={maxWidth}
                 slotProps={{ paper: { sx: { borderRadius: 4, p: 0.5, m: { xs: 2, sm: 4 } } } }}
             >
                 <DialogTitle sx={{ px: { xs: 2.5, sm: 3 }, pt: 2.5, pb: 1, fontWeight: 900 }}>
