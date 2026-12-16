@@ -1,7 +1,12 @@
 import AxiosMockAdapter from 'axios-mock-adapter';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import api from '../../../service/api';
-import { courtService, type CourtDTO, type CourtPage } from './courtService';
+import {
+  courtService,
+  parseGoogleMapsUrl,
+  type CourtDTO,
+  type CourtPage,
+} from './courtService';
 
 const apiMock = new AxiosMockAdapter(api);
 
@@ -84,5 +89,56 @@ describe('courtService REST API integration', () => {
 
     const updated = await courtService.updateCourt(courtWithCoords);
     expect(updated).toEqual(courtWithCoords);
+  });
+});
+
+describe('parseGoogleMapsUrl', () => {
+  it('extracts coordinates from standard @lat,lng Google Maps URLs', () => {
+    expect(
+        parseGoogleMapsUrl('https://www.google.com/maps/@40.3358,-3.8732,17z'),
+    ).toEqual({
+      latitude: '40.335800',
+      longitude: '-3.873200',
+    });
+  });
+
+  it('prioritizes exact pin !3d/!4d coordinates over camera @lat,lng coordinates', () => {
+    const placeUrl =
+        'https://www.google.com/maps/place/Club+Padel/@40.4150,-3.6840,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d40.412418!4d-3.690054';
+
+    expect(parseGoogleMapsUrl(placeUrl)).toEqual({
+      latitude: '40.412418',
+      longitude: '-3.690054',
+    });
+  });
+
+  it('extracts coordinates from query parameters (?q=, ?destination=, ?ll=)', () => {
+    expect(
+        parseGoogleMapsUrl('https://maps.google.com/?q=40.4153,-3.6844'),
+    ).toEqual({
+      latitude: '40.415300',
+      longitude: '-3.684400',
+    });
+
+    expect(
+        parseGoogleMapsUrl('https://www.google.com/maps/dir/?api=1&destination=40.435,-3.703'),
+    ).toEqual({
+      latitude: '40.435000',
+      longitude: '-3.703000',
+    });
+  });
+
+  it('extracts coordinates from plain "lat, lng" text', () => {
+    expect(parseGoogleMapsUrl('40.3358, -3.8767')).toEqual({
+      latitude: '40.335800',
+      longitude: '-3.876700',
+    });
+  });
+
+  it('returns null for empty, shortened, or out-of-range inputs', () => {
+    expect(parseGoogleMapsUrl('   ')).toBeNull();
+    expect(parseGoogleMapsUrl('https://maps.app.goo.gl/abc123XYZ')).toBeNull();
+    expect(parseGoogleMapsUrl('https://www.google.com/maps/@95.0000,-3.8732,17z')).toBeNull();
+    expect(parseGoogleMapsUrl('https://www.google.com/maps/@40.3358,-190.0000,17z')).toBeNull();
   });
 });
