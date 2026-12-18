@@ -256,6 +256,8 @@ class BookingServiceTest {
     void createBooking_WhenCourtAndCoachAreBothPresent_ShouldThrowBadRequest() {
         // Given
         when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
         when(bookingDTO1.courtId()).thenReturn(1L);
         when(bookingDTO1.coachId()).thenReturn(3L);
 
@@ -271,6 +273,8 @@ class BookingServiceTest {
     void createBooking_WhenCourtAndCoachAreMissing_ShouldThrowBadRequest() {
         // Given
         when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
         when(bookingDTO1.courtId()).thenReturn(null);
         when(bookingDTO1.coachId()).thenReturn(null);
 
@@ -286,6 +290,8 @@ class BookingServiceTest {
         // Given
         court.setIsAvailable(false);
         when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
         when(bookingDTO1.courtId()).thenReturn(1L);
         when(bookingDTO1.coachId()).thenReturn(null);
         when(courtRepository.findByIdWithLock(1L)).thenReturn(Optional.of(court));
@@ -301,6 +307,8 @@ class BookingServiceTest {
     void createBooking_WhenCourtDoesNotExist_ShouldThrowNotFound() {
         // Given
         when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
         when(bookingDTO1.courtId()).thenReturn(1L);
         when(bookingDTO1.coachId()).thenReturn(null);
         when(courtRepository.findByIdWithLock(1L)).thenReturn(Optional.empty());
@@ -316,6 +324,8 @@ class BookingServiceTest {
     void createBooking_WhenUserIsNotAuthenticated_ShouldThrowUnauthorized() {
         // Given
         when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
         when(bookingDTO1.courtId()).thenReturn(1L);
         when(bookingDTO1.coachId()).thenReturn(null);
         when(bookingDTO1.userId()).thenReturn(null);
@@ -792,5 +802,36 @@ class BookingServiceTest {
         assertThatThrownBy(() -> bookingService.getBookingsForCoach(3L, "pending", pageable))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Client not found");
+    }
+
+    @Test
+    void createBooking_WhenStartTimeIsNotBeforeEndTime_ShouldThrowBadRequest() {
+        when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(11, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(10, 0));
+
+        assertThatThrownBy(() -> bookingService.createBooking(bookingDTO1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Start time must be before end time");
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void createBooking_WhenCoachUserDoesNotHaveCoachRole_ShouldThrowBadRequest() {
+        User regularUser = new User();
+        regularUser.setId(3L);
+        regularUser.setRole(UserRole.USER);
+
+        when(bookingDTO1.bookingDate()).thenReturn(LocalDate.now().plusDays(1));
+        when(bookingDTO1.startTime()).thenReturn(LocalTime.of(10, 0));
+        when(bookingDTO1.endTime()).thenReturn(LocalTime.of(11, 0));
+        when(bookingDTO1.courtId()).thenReturn(null);
+        when(bookingDTO1.coachId()).thenReturn(3L);
+        when(userRepository.findByIdWithLock(3L)).thenReturn(Optional.of(regularUser));
+
+        assertThatThrownBy(() -> bookingService.createBooking(bookingDTO1))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("not a coach");
+        verify(bookingRepository, never()).save(any());
     }
 }

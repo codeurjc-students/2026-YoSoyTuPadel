@@ -39,7 +39,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             @Param("date") LocalDate date
     );
 
-    // Comprueba solapamientos de horarios
+    // Checks for timetable overlaps
     @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.court.id = :courtId " +
             "AND b.bookingDate = :date " +
             "AND b.status <> es.urjc.code.yosoytupadel.backend.entities.BookingStatus.CANCELLED " +
@@ -53,7 +53,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.coach.id = :coachId " +
             "AND b.bookingDate = :date " +
-            "AND b.status != 'CANCELLED' " +
+            "AND b.status <> es.urjc.code.yosoytupadel.backend.entities.BookingStatus.CANCELLED " +
             "AND b.startTime < :endTime AND b.endTime > :startTime")
     boolean existsOverlappingCoachBooking(
             @Param("coachId") Long coachId,

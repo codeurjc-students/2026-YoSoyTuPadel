@@ -89,81 +89,6 @@ class BookingServiceIntegrationTest extends BaseIntegrationTest {
         assertThat(cancelledBooking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
     }
 
-    @Test
-    void createBooking_ConcurrentRequests_OnlyOneSucceeds() throws InterruptedException {
-        // Given: Create a court and two separate users in the containerized database
-        Court testCourt = new Court("Pista Concurrencia", 10.0, CourtType.INDOOR, SurfaceType.GLASS, null, null);
-        testCourt.setIsAvailable(true);
-        testCourt = courtRepository.save(testCourt);
-
-        User user1 = new User();
-        user1.setName("User One");
-        user1.setEmail("user1@test.com");
-        user1.setEncodedPassword("pass");
-        user1.setRole(UserRole.USER);
-        user1 = userRepository.save(user1);
-
-        User user2 = new User();
-        user2.setName("User Two");
-        user2.setEmail("user2@test.com");
-        user2.setEncodedPassword("pass");
-        user2.setRole(UserRole.USER);
-        user2 = userRepository.save(user2);
-
-        LocalDate bookingDate = LocalDate.now().plusDays(5);
-        LocalTime startTime = LocalTime.of(10, 0);
-        LocalTime endTime = LocalTime.of(11, 0);
-
-        BookingDTO dto1 = new BookingDTO(
-                null, bookingDate, startTime, endTime, null,
-                BookingType.MATCH, BookingStatus.PENDING, null, user1.getId(), testCourt.getId(), null
-        );
-
-        BookingDTO dto2 = new BookingDTO(
-                null, bookingDate, startTime, endTime, null,
-                BookingType.MATCH, BookingStatus.PENDING, null, user2.getId(), testCourt.getId(), null
-        );
-
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch latch = new CountDownLatch(1);
-
-        Callable<BookingDTO> task1 = () -> {
-            latch.await(); // Wait for release signal
-            return bookingService.createBooking(dto1);
-        };
-
-        Callable<BookingDTO> task2 = () -> {
-            latch.await(); // Wait for release signal
-            return bookingService.createBooking(dto2);
-        };
-
-        Future<BookingDTO> future1 = executor.submit(task1);
-        Future<BookingDTO> future2 = executor.submit(task2);
-
-        // When: Release both threads simultaneously to simulate a race condition
-        latch.countDown();
-
-        int successCount = 0;
-        List<ExecutionException> exceptions = new ArrayList<>();
-
-        for (Future<BookingDTO> future : List.of(future1, future2)) {
-            try {
-                future.get();
-                successCount++;
-            } catch (ExecutionException e) {
-                exceptions.add(e);
-            }
-        }
-
-        executor.shutdown();
-
-        // Then: Exactly one booking succeeds and the other receives a 409 Conflict exception
-        assertThat(successCount).isEqualTo(1);
-        assertThat(exceptions).hasSize(1);
-        assertThat(exceptions.get(0).getCause())
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Este horario ya está reservado actualmente");
-    }
 
     @Test
     void evaluateTraining_ShouldPersistScoreUpdateStudentLevelAndPreventReevaluation() {
@@ -217,4 +142,152 @@ class BookingServiceIntegrationTest extends BaseIntegrationTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("already been evaluated");
     }
+
+    @Test
+    void createBooking_HighConcurrencyMatch_OnlyOneSucceeds() throws Exception {
+        int threads = 10;
+        Court testCourt = courtRepository.save(
+                new Court("Pista Alta Concurrencia", 10.0, CourtType.INDOOR, SurfaceType.GLASS, null, null)
+        );
+        List<User> users = createUsers(threads, "match-concurrent");
+
+        LocalDate bookingDate = LocalDate.now().plusDays(5);
+        LocalTime startTime = LocalTime.of(10, 0);
+        LocalTime endTime = LocalTime.of(11, 0);
+
+        List<Callable<BookingDTO>> tasks = users.stream()
+                .<Callable<BookingDTO>>map(u -> () -> bookingService.createBooking(new BookingDTO(
+                        null, bookingDate, startTime, endTime, null,
+                        BookingType.MATCH, BookingStatus.PENDING, null, u.getId(), testCourt.getId(), null
+                )))
+                .toList();
+
+        ConcurrencyResult result = runConcurrently(tasks);
+
+        assertThat(result.successCount()).isEqualTo(1);
+        assertThat(result.failures()).hasSize(threads - 1);
+        assertThat(result.failures()).allSatisfy(ex -> {
+            assertThat(ex).isInstanceOf(ResponseStatusException.class);
+            assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+        });
+        assertThat(bookingRepository.findActiveCourtBookings(testCourt.getId(), bookingDate)).hasSize(1);
+    }
+
+    @Test
+    void createBooking_ConcurrentPartialOverlapMatch_OnlyOneSucceeds() throws Exception {
+        Court testCourt = courtRepository.save(
+                new Court("Pista Solapamiento", 10.0, CourtType.INDOOR, SurfaceType.GLASS, null, null)
+        );
+        List<User> users = createUsers(2, "match-overlap");
+        LocalDate bookingDate = LocalDate.now().plusDays(6);
+
+        BookingDTO dto1 = new BookingDTO(
+                null, bookingDate, LocalTime.of(10, 0), LocalTime.of(11, 30), null,
+                BookingType.MATCH, BookingStatus.PENDING, null, users.get(0).getId(), testCourt.getId(), null
+        );
+        BookingDTO dto2 = new BookingDTO(
+                null, bookingDate, LocalTime.of(11, 0), LocalTime.of(12, 0), null,
+                BookingType.MATCH, BookingStatus.PENDING, null, users.get(1).getId(), testCourt.getId(), null
+        );
+
+        ConcurrencyResult result = runConcurrently(List.of(
+                () -> bookingService.createBooking(dto1),
+                () -> bookingService.createBooking(dto2)
+        ));
+
+        assertThat(result.successCount()).isEqualTo(1);
+        assertThat(result.failures()).hasSize(1);
+        assertThat(((ResponseStatusException) result.failures().get(0)).getStatusCode())
+                .isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+        assertThat(bookingRepository.findActiveCourtBookings(testCourt.getId(), bookingDate)).hasSize(1);
+    }
+
+    @Test
+    void createBooking_HighConcurrencyTraining_OnlyOneSucceeds() throws Exception {
+        int threads = 10;
+        User coach = new User();
+        coach.setName("Coach Concurrencia");
+        coach.setEmail("coach-concurrent@test.com");
+        coach.setEncodedPassword("pass");
+        coach.setRole(UserRole.COACH);
+        coach.setSessionPrice(30.0);
+        coach = userRepository.save(coach);
+
+        List<User> students = createUsers(threads, "training-concurrent");
+        LocalDate bookingDate = LocalDate.now().plusDays(7);
+        LocalTime startTime = LocalTime.of(11, 0);
+        LocalTime endTime = LocalTime.of(13, 0);
+        Long coachId = coach.getId();
+
+        List<Callable<BookingDTO>> tasks = students.stream()
+                .<Callable<BookingDTO>>map(u -> () -> bookingService.createBooking(new BookingDTO(
+                        null, bookingDate, startTime, endTime, null,
+                        BookingType.TRAINING, BookingStatus.PENDING, null, u.getId(), null, coachId
+                )))
+                .toList();
+
+        ConcurrencyResult result = runConcurrently(tasks);
+
+        assertThat(result.successCount()).isEqualTo(1);
+        assertThat(result.failures()).hasSize(threads - 1);
+        assertThat(result.failures()).allSatisfy(ex -> {
+            assertThat(ex).isInstanceOf(ResponseStatusException.class);
+            assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
+        });
+        assertThat(bookingRepository.findActiveCoachBookings(coachId, bookingDate)).hasSize(1);
+    }
+
+    private List<User> createUsers(int count, String prefix) {
+        List<User> users = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            User user = new User();
+            user.setName("User " + prefix + " " + i);
+            user.setEmail(prefix + "-" + i + "@test.com");
+            user.setEncodedPassword("pass");
+            user.setRole(UserRole.USER);
+            users.add(userRepository.save(user));
+        }
+        return users;
+    }
+
+    private ConcurrencyResult runConcurrently(List<Callable<BookingDTO>> tasks) throws InterruptedException {
+        ExecutorService executor = Executors.newFixedThreadPool(tasks.size());
+        CountDownLatch readyLatch = new CountDownLatch(tasks.size());
+        CountDownLatch startLatch = new CountDownLatch(1);
+        List<Future<BookingDTO>> futures = new ArrayList<>();
+
+        try {
+            for (Callable<BookingDTO> task : tasks) {
+                futures.add(executor.submit(() -> {
+                    readyLatch.countDown();
+                    startLatch.await();
+                    return task.call();
+                }));
+            }
+
+            assertThat(readyLatch.await(5, TimeUnit.SECONDS)).isTrue();
+            startLatch.countDown();
+
+            int successCount = 0;
+            List<Throwable> failures = new ArrayList<>();
+
+            for (Future<BookingDTO> future : futures) {
+                try {
+                    future.get(15, TimeUnit.SECONDS);
+                    successCount++;
+                } catch (ExecutionException e) {
+                    failures.add(e.getCause());
+                } catch (TimeoutException e) {
+                    failures.add(e);
+                }
+            }
+            return new ConcurrencyResult(successCount, failures);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private record ConcurrencyResult(int successCount, List<Throwable> failures) {}
 }
