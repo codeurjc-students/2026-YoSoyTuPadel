@@ -287,40 +287,44 @@ public class UserService {
 
     @Transactional
     public UserDTO rentRacket(long userId, long racketId) {
-        User user = getUserEntityById(userId);
+        User user = userRepository.findByIdWithLock(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         if (user.getRacket() != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You already have a rented racket.");
         }
 
-        Racket racket = racketRepository.findById(racketId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "The racket does not exists."));
-
-        if (racket.getStock() <= 0) {
+        int updatedRows = racketRepository.decrementStock(racketId);
+        if (updatedRows == 0) {
+            if (!racketRepository.existsById(racketId)) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Racket not found.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Out of stock for this racket.");
         }
 
-        racket.setStock(racket.getStock() - 1);
-        racketRepository.save(racket);
+        // Reload after clearAutomatically = true so both entities reflect DB state
+        User lockedUser = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        Racket racket = racketRepository.findById(racketId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Racket not found."));
 
-        user.setRacket(racket);
-        user.setRacketUsages(0);
-        return userMapper.toDTO(userRepository.save(user));
+        lockedUser.setRacket(racket);
+        lockedUser.setRacketUsages(0);
+        return userMapper.toDTO(userRepository.save(lockedUser));
     }
 
     @Transactional
     public UserDTO returnRacket(long userId) {
-        User user = getUserEntityById(userId);
+        User user = userRepository.findByIdWithLock(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         Racket racket = user.getRacket();
 
         if (racket != null) {
             user.addRacketToHistory(racket);
-            racket.setStock(racket.getStock() + 1);
-            racketRepository.save(racket);
-
             user.setRacket(null);
             user.setRacketUsages(0);
             userRepository.save(user);
+            racketRepository.incrementStock(racket.getId());
         }
 
         return userMapper.toDTO(user);
@@ -328,20 +332,21 @@ public class UserService {
 
     @Transactional
     public void processRacketUsageForUser(long userId) {
-        User user = getUserEntityById(userId);
+        User user = userRepository.findByIdWithLock(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         if (user.getRacket() != null) {
             user.setRacketUsages(user.getRacketUsages() + 1);
 
-            // We forced a return after the third use
+            // Force a return after the third use
             if (user.getRacketUsages() >= 3) {
                 Racket racket = user.getRacket();
                 user.addRacketToHistory(racket);
-                racket.setStock(racket.getStock() + 1);
-                racketRepository.save(racket);
-
                 user.setRacket(null);
                 user.setRacketUsages(0);
+                userRepository.save(user);
+                racketRepository.incrementStock(racket.getId());
+                return;
             }
             userRepository.save(user);
         }
