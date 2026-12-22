@@ -201,7 +201,8 @@ public class UserController {
             @ApiResponse(responseCode = "400", description = "Racket not available", content = @Content),
             @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
             @ApiResponse(responseCode = "403", description = "Forbidden - Cannot rent for other users", content = @Content),
-            @ApiResponse(responseCode = "404", description = "User or Racket not found", content = @Content)
+            @ApiResponse(responseCode = "404", description = "User or Racket not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Out of stock for this racket", content = @Content)
     })
     @ResponseStatus(HttpStatus.OK)
     @PreAuthorize("@userService.isMe(#id)")

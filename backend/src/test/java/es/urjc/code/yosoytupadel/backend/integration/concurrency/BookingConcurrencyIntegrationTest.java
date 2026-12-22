@@ -1,4 +1,4 @@
-package es.urjc.code.yosoytupadel.backend.integration.controller;
+package es.urjc.code.yosoytupadel.backend.integration.concurrency;
 
 import es.urjc.code.yosoytupadel.backend.BaseIntegrationTest;
 import es.urjc.code.yosoytupadel.backend.entities.*;

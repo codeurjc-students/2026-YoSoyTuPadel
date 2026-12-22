@@ -72,15 +72,24 @@ public class RacketService {
         return racketRepository.save(racket);
     }
 
+    @Transactional
     public RacketDTO updateRacket(long id, RacketDTO updatedDTO) {
-
-        Racket existingRacket = racketRepository.findById(id)
+        Racket existingRacket = racketRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Racket not found"));
 
-        Racket racketToUpdate = mapper.toDomain(updatedDTO);
-        racketToUpdate.setId(existingRacket.getId());
+        existingRacket.setBrand(updatedDTO.brand());
+        existingRacket.setName(updatedDTO.name());
+        existingRacket.setDescription(updatedDTO.description());
+        existingRacket.setPricePerDay(updatedDTO.pricePerDay());
 
-        Racket savedRacket = racketRepository.save(racketToUpdate);
+        if (updatedDTO.stock() != null) {
+            if (updatedDTO.stock() < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock cannot be negative.");
+            }
+            existingRacket.setStock(updatedDTO.stock());
+        }
+
+        Racket savedRacket = racketRepository.save(existingRacket);
         return mapper.toDTO(savedRacket);
     }
 
@@ -112,17 +121,19 @@ public class RacketService {
     }
 
 
+    @Transactional
     public void replaceRacketImage(long id, InputStream inputStream, long size) {
-        Racket racket = racketRepository.findById(id)
+        Racket racket = racketRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Racket not found"));
         racket.setImage(BlobProxy.generateProxy(inputStream, size));
         racketRepository.save(racket);
     }
 
+    @Transactional
     public void deleteRacketImage(long id) throws IOException, SQLException {
-        Racket racket = racketRepository.findById(id)
+        Racket racket = racketRepository.findByIdWithLock(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Racket not found"));
-        if(racket.getImage() == null){
+        if (racket.getImage() == null) {
             throw new NoSuchElementException();
         }
         ClassPathResource imgFileDefault = new ClassPathResource("static/images/pala-vacia.png");
