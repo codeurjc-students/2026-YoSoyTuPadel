@@ -124,6 +124,11 @@ public class BookingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can only book up to 14 days in advance.");
         }
 
+        if (bookingDTO.startTime() == null || bookingDTO.endTime() == null
+                || !bookingDTO.startTime().isBefore(bookingDTO.endTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start time must be before end time.");
+        }
+
         boolean hasCourt = bookingDTO.courtId() != null;
         boolean hasCoach = bookingDTO.coachId() != null;
 
@@ -139,7 +144,7 @@ public class BookingService {
             court = courtRepository.findByIdWithLock(bookingDTO.courtId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Court not found"));
 
-            if (!court.getIsAvailable()) {
+            if (!Boolean.TRUE.equals(court.getIsAvailable())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This court is closed for maintenance.");
             }
 
@@ -162,6 +167,10 @@ public class BookingService {
         if (hasCoach) {
             coach = userRepository.findByIdWithLock(bookingDTO.coachId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Coach not found"));
+
+            if (coach.getRole() != UserRole.COACH) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The selected user is not a coach.");
+            }
 
             boolean isCoachOccupied = bookingRepository.existsOverlappingCoachBooking(
                     coach.getId(),

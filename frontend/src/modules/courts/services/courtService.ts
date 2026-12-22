@@ -45,6 +45,55 @@ export interface ParsedCoordinates {
   error: string | null;
 }
 
+export interface ExtractedCoordinates {
+  latitude: string;
+  longitude: string;
+}
+
+export function parseGoogleMapsUrl(input: string): ExtractedCoordinates | null {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    decoded = trimmed;
+  }
+
+  const patterns = [
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|query|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/,
+  ];
+
+  for (const pattern of patterns) {
+    const match = decoded.match(pattern);
+    if (match) {
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (
+          Number.isFinite(lat) &&
+          Number.isFinite(lng) &&
+          lat >= -90 &&
+          lat <= 90 &&
+          lng >= -180 &&
+          lng <= 180
+      ) {
+        return {
+          latitude: lat.toFixed(6),
+          longitude: lng.toFixed(6),
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 export function parseCoordinates(latInput: string, lngInput: string): ParsedCoordinates {
   const latTrimmed = latInput.trim();
   const lngTrimmed = lngInput.trim();

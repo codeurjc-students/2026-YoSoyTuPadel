@@ -115,7 +115,9 @@ public class BookingController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Booking created successfully", content = { @Content(mediaType = "application/json", schema = @Schema(implementation = BookingDTO.class)) }),
             @ApiResponse(responseCode = "400", description = "Invalid booking data supplied", content = @Content),
-            @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
+            @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content),
+            @ApiResponse(responseCode = "404", description = "User, court or coach not found", content = @Content),
+            @ApiResponse(responseCode = "409", description = "Booking slot already reserved", content = @Content)
     })
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("isAuthenticated()")

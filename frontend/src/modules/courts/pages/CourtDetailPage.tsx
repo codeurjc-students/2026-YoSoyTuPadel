@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { courtService, parseCoordinates, type CourtDTO } from '../services/courtService';
 import CourtMap from '../components/CourtMiniMap';
+import CourtLocationPicker from '../components/CourtLocationPicker';
 
 const timeSlots = Array.from({ length: 13 }, (_, index) => `${String(index + 9).padStart(2, '0')}:00`);
 const spanishDate = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' });
@@ -678,10 +679,19 @@ function CourtDetailPage() {
         </>
       )}
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm" slotProps={{ paper: { sx: { borderRadius: 4, p: 0.5, m: { xs: 2, sm: 4 }}} }}>
+      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="md" slotProps={{ paper: { sx: { borderRadius: 4, p: 0.5, m: { xs: 2, sm: 4 }}} }}>
         <DialogTitle sx={{ px: { xs: 2.5, sm: 3 }, pt: 2.5, pb: 1, fontWeight: 900 }}>Editar pista</DialogTitle>
         <DialogContent sx={{ px: { xs: 2.5, sm: 3 }, pb: 1.5 }}>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+         <Box
+            sx={{
+                pt: 1,
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', md: '1fr 1.15fr' },
+                gap: { xs: 2.5, md: 3 },
+                alignItems: 'stretch',
+            }}
+         >
+          <Stack spacing={2} >
             <TextField variant="outlined" label="Nombre" value={editForm?.name ?? ''} onChange={(event) => setEditForm((current) => current ? { ...current, name: event.target.value } : current)} fullWidth />
             <TextField variant="outlined" label="Precio por hora" type="number" value={editForm?.courtPrice ?? ''} onChange={(event) => setEditForm((current) => current ? { ...current, courtPrice: Number(event.target.value) } : current)} fullWidth />
             <TextField select variant="outlined" label="Modalidad" value={editForm?.type ?? ''} onChange={(event) => setEditForm((current) => current ? { ...current, type: event.target.value } : current)} fullWidth>
@@ -697,33 +707,20 @@ function CourtDetailPage() {
               <MenuItem value="false">No disponible</MenuItem>
             </TextField>
           </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
-                <TextField
-                    variant="outlined"
-                    label="Latitud (opcional)"
-                    type="number"
-                    placeholder="Ej. 40.3358"
-                    value={editForm?.latitudeInput ?? ''}
-                    onChange={(event) => setEditForm((current) => current ? { ...current, latitudeInput: event.target.value } : current)}
-                    slotProps={{ htmlInput: { min: -90, max: 90, step: 'any' } }}
-                    fullWidth
-                />
-                <TextField
-                    variant="outlined"
-                    label="Longitud (opcional)"
-                    type="number"
-                    placeholder="Ej. -3.8767"
-                    value={editForm?.longitudeInput ?? ''}
-                    onChange={(event) => setEditForm((current) => current ? { ...current, longitudeInput: event.target.value } : current)}
-                    slotProps={{ htmlInput: { min: -180, max: 180, step: 'any' } }}
-                    fullWidth
-                />
-            </Stack>
-            {parsedEditCoords.error && (
-                <Typography variant="caption" color="error" sx={{ fontWeight: 600 }}>
-                    {parsedEditCoords.error}
-                </Typography>
-            )}
+
+          <CourtLocationPicker
+              latitudeInput={editForm?.latitudeInput ?? ''}
+              longitudeInput={editForm?.longitudeInput ?? ''}
+              error={parsedEditCoords.error}
+              onChange={(latitude, longitude) =>
+                  setEditForm((current) =>
+                      current
+                          ? { ...current, latitudeInput: latitude, longitudeInput: longitude }
+                          : current,
+                  )
+              }
+          />
+          </Box>
         </DialogContent>
         <DialogActions sx={{
           px: { xs: 2.5, sm: 3 },

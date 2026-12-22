@@ -139,7 +139,7 @@ class RacketServiceTest {
     @Test
     void updateRacket_WhenRacketDoesNotExist_ShouldThrowNotFoundException() {
         // Given
-        when(racketRepository.findById(99L)).thenReturn(Optional.empty());
+        when(racketRepository.findByIdWithLock(99L)).thenReturn(Optional.empty());
 
         // When / Then
         AssertionsForClassTypes.assertThatThrownBy(() -> racketService.updateRacket(99L, racketDTO1))
@@ -197,7 +197,7 @@ class RacketServiceTest {
     @Test
     void replaceRacketImage_WhenRacketDoesNotExist_ShouldNotSave() {
         // Given
-        when(racketRepository.findById(99L)).thenReturn(Optional.empty());
+        when(racketRepository.findByIdWithLock(99L)).thenReturn(Optional.empty());
 
         // When / Then
         AssertionsForClassTypes.assertThatThrownBy(() ->
@@ -211,7 +211,7 @@ class RacketServiceTest {
     void deleteRacketImage_WhenImageIsMissing_ShouldThrowNoSuchElementException() {
         // Given
         racket1.setImage(null);
-        when(racketRepository.findById(1L)).thenReturn(Optional.of(racket1));
+        when(racketRepository.findByIdWithLock(1L)).thenReturn(Optional.of(racket1));
 
         // When / Then
         AssertionsForClassTypes.assertThatThrownBy(() -> racketService.deleteRacketImage(1L))

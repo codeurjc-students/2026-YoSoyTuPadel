@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import api from '../../../service/api';
@@ -16,6 +17,7 @@ vi.mock('../../../service/api', () => ({
 }));
 
 vi.mock('../components/CourtMiniMap', () => ({
+  courtMarkerIcon: {},
   default: ({
               latitude,
               longitude,
@@ -38,6 +40,29 @@ vi.mock('../components/CourtMiniMap', () => ({
   ),
 }));
 
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }: { children: ReactNode }) => (
+      <div data-testid="picker-map">{children}</div>
+  ),
+  TileLayer: () => null,
+  useMap: () => ({
+    getZoom: () => 15,
+    flyTo: vi.fn(),
+  }),
+  useMapEvents: (handlers: {
+    click?: (event: { latlng: { lat: number; lng: number } }) => void;
+  }) => (
+      <button
+          type="button"
+          data-testid="simulate-map-click"
+          onClick={() => handlers.click?.({ latlng: { lat: 40.3358, lng: -3.8767 } })}
+      >
+        Seleccionar en mapa
+      </button>
+  ),
+  Marker: () => <div data-testid="picker-marker" />,
+}));
+
 const signedInAuth: AuthContextValue = {
   user: { id: 9, name: 'Test', nickname: null, email: 'test@example.com', role: 'USER' },
   isAuthenticated: true,
@@ -51,18 +76,18 @@ const signedInAuth: AuthContextValue = {
 
 function renderCourtDetail(auth: AuthContextValue = signedInAuth) {
   return render(
-    <MemoryRouter initialEntries={['/courts/4']}>
-      <AuthContext.Provider value={auth}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/courts/:id" element={<CourtDetailPage />} />
-            <Route path="/courts" element={<h1>Catálogo de Pistas</h1>} />
-            <Route path="/login" element={<h1>Inicia sesión</h1>} />
-            <Route path="/bookings" element={<h1>Mis reservas</h1>} />
-          </Route>
-        </Routes>
-      </AuthContext.Provider>
-    </MemoryRouter>,
+      <MemoryRouter initialEntries={['/courts/4']}>
+        <AuthContext.Provider value={auth}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/courts/:id" element={<CourtDetailPage />} />
+              <Route path="/courts" element={<h1>Catálogo de Pistas</h1>} />
+              <Route path="/login" element={<h1>Inicia sesión</h1>} />
+              <Route path="/bookings" element={<h1>Mis reservas</h1>} />
+            </Route>
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>,
   );
 }
 
@@ -83,7 +108,7 @@ async function selectTomorrow() {
   fireEvent.click(await screen.findByRole('button', { name: dateLabel }));
   await waitFor(() => {
     const availableSlot = screen.getAllByRole('button', { name: /09:00/i })
-      .find((button) => !button.hasAttribute('disabled'));
+        .find((button) => !button.hasAttribute('disabled'));
     expect(availableSlot).toBeDefined();
   });
   return dateValue;
@@ -156,7 +181,7 @@ describe('CourtDetailPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pista central' })).toBeInTheDocument();
     await selectTomorrow();
     const availableSlot = (await screen.findAllByRole('button', { name: /09:00/i }))
-      .find((button) => !button.hasAttribute('disabled'));
+        .find((button) => !button.hasAttribute('disabled'));
     expect(availableSlot).toBeDefined();
     fireEvent.click(availableSlot!);
     fireEvent.click(await screen.findByRole('button', { name: 'Finalizar reserva · 09:00' }));
@@ -282,7 +307,7 @@ describe('CourtDetailPage', () => {
     expect(screen.queryByRole('link', { name: /cómo llegar/i })).not.toBeInTheDocument();
   });
 
-  test('allows an admin to edit court coordinates and validates incomplete pairs', async () => {
+  test('allows an admin to edit court location via Google Maps link or map click', async () => {
     vi.mocked(api.put).mockResolvedValue({
       data: {
         id: 4,
@@ -303,17 +328,19 @@ describe('CourtDetailPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
 
-    const latInput = await screen.findByLabelText(/Latitud/i);
-    const lngInput = screen.getByLabelText(/Longitud/i);
+    const mapsLinkInput = await screen.findByLabelText(/Enlace de Google Maps/i);
     const saveButton = screen.getByRole('button', { name: 'Guardar cambios' });
 
     expect(saveButton).toBeDisabled();
 
-    fireEvent.change(latInput, { target: { value: '40.3358' } });
-    expect(screen.getByText('Introduce tanto la latitud como la longitud, o deja ambas vacías.')).toBeInTheDocument();
+    fireEvent.change(mapsLinkInput, { target: { value: 'https://maps.app.goo.gl/invalido' } });
+    expect(screen.getByText(/No se pudieron extraer coordenadas/i)).toBeInTheDocument();
     expect(saveButton).toBeDisabled();
 
-    fireEvent.change(lngInput, { target: { value: '-3.8767' } });
+    fireEvent.change(mapsLinkInput, {
+      target: { value: 'https://www.google.com/maps/@40.3358,-3.8767,17z' },
+    });
+    expect(screen.queryByText(/No se pudieron extraer coordenadas/i)).not.toBeInTheDocument();
     expect(saveButton).toBeEnabled();
 
     fireEvent.click(saveButton);

@@ -169,34 +169,33 @@ class UserServiceTest {
 
     @Test
     void rentRacket_WhenValid_ShouldAssignRacketAndDecrementStock() {
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
+        when(racketRepository.decrementStock(1L)).thenReturn(1);
         when(userRepository.findById(2L)).thenReturn(Optional.of(student));
         when(racketRepository.findById(1L)).thenReturn(Optional.of(racket));
-        when(racketRepository.save(racket)).thenReturn(racket);
         when(userRepository.save(student)).thenReturn(student);
         when(userMapper.toDTO(student)).thenReturn(studentDTO);
 
         UserDTO result = userService.rentRacket(2L, 1L);
 
-        // We verified that the stock was deducted and the usage was reset
-        assertThat(racket.getStock()).isEqualTo(4);
         assertThat(student.getRacket()).isEqualTo(racket);
         assertThat(student.getRacketUsages()).isZero();
-
         assertThat(result).isEqualTo(studentDTO);
+        verify(racketRepository).decrementStock(1L);
+        verify(racketRepository, never()).save(any());
     }
 
     @Test
     void rentRacket_WhenOutOfStock_ShouldThrowConflict() {
-        racket.setStock(0);
-
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-        when(racketRepository.findById(1L)).thenReturn(Optional.of(racket));
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
+        when(racketRepository.decrementStock(1L)).thenReturn(0);
+        when(racketRepository.existsById(1L)).thenReturn(true);
 
         assertThatThrownBy(() -> userService.rentRacket(2L, 1L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Out of stock");
 
-        verify(racketRepository, never()).save(racket);
+        verify(racketRepository, never()).save(any());
         verify(userRepository, never()).save(student);
     }
 
@@ -204,8 +203,7 @@ class UserServiceTest {
     void returnRacket_ShouldPersistReturnedRacketInHistory() {
         student.setRacket(racket);
         student.setRacketUsages(2);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-        when(racketRepository.save(racket)).thenReturn(racket);
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
         when(userRepository.save(student)).thenReturn(student);
         when(userMapper.toDTO(student)).thenReturn(studentDTO);
 
@@ -215,7 +213,8 @@ class UserServiceTest {
         assertThat(student.getRacketHistory()).containsExactly(racket);
         assertThat(student.getRacket()).isNull();
         assertThat(student.getRacketUsages()).isZero();
-        assertThat(racket.getStock()).isEqualTo(6);
+        verify(racketRepository).incrementStock(1L);
+        verify(racketRepository, never()).save(any());
         verify(userRepository).save(student);
     }
 
@@ -223,8 +222,7 @@ class UserServiceTest {
     void processThirdRacketUsage_ShouldAddReturnedRacketToHistory() {
         student.setRacket(racket);
         student.setRacketUsages(2);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-        when(racketRepository.save(racket)).thenReturn(racket);
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
         when(userRepository.save(student)).thenReturn(student);
 
         userService.processRacketUsageForUser(2L);
@@ -232,7 +230,8 @@ class UserServiceTest {
         assertThat(student.getRacketHistory()).containsExactly(racket);
         assertThat(student.getRacket()).isNull();
         assertThat(student.getRacketUsages()).isZero();
-        assertThat(racket.getStock()).isEqualTo(6);
+        verify(racketRepository).incrementStock(1L);
+        verify(racketRepository, never()).save(any());
     }
 
     @Test
@@ -263,26 +262,29 @@ class UserServiceTest {
     void rentRacket_WhenUserAlreadyHasRacket_ShouldThrowBadRequest() {
         // Given
         student.setRacket(racket);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
 
         // When / Then
         assertThatThrownBy(() -> userService.rentRacket(2L, 1L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("already have");
-        verify(racketRepository, never()).findById(anyLong());
+        verify(racketRepository, never()).decrementStock(anyLong());
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    void rentRacket_WhenRacketDoesNotExist_ShouldThrowBadRequest() {
+    void rentRacket_WhenRacketDoesNotExist_ShouldThrowNotFound() {
         // Given
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
-        when(racketRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
+        when(racketRepository.decrementStock(99L)).thenReturn(0);
+        when(racketRepository.existsById(99L)).thenReturn(false);
 
         // When / Then
         assertThatThrownBy(() -> userService.rentRacket(2L, 99L))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("does not exists");
+                .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                        .isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND))
+                .hasMessageContaining("Racket not found");
         verify(racketRepository, never()).save(any());
         verify(userRepository, never()).save(any());
     }
@@ -290,7 +292,7 @@ class UserServiceTest {
     @Test
     void returnRacket_WhenUserHasNoRacket_ShouldOnlyReturnMappedUser() {
         // Given
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
         when(userMapper.toDTO(student)).thenReturn(studentDTO);
 
         // When
@@ -298,7 +300,7 @@ class UserServiceTest {
 
         // Then
         assertThat(result).isEqualTo(studentDTO);
-        verify(racketRepository, never()).save(any());
+        verify(racketRepository, never()).incrementStock(anyLong());
         verify(userRepository, never()).save(any());
     }
 
@@ -307,7 +309,7 @@ class UserServiceTest {
         // Given
         student.setRacket(racket);
         student.setRacketUsages(0);
-        when(userRepository.findById(2L)).thenReturn(Optional.of(student));
+        when(userRepository.findByIdWithLock(2L)).thenReturn(Optional.of(student));
 
         // When
         userService.processRacketUsageForUser(2L);
@@ -316,7 +318,7 @@ class UserServiceTest {
         assertThat(student.getRacketUsages()).isEqualTo(1);
         assertThat(student.getRacket()).isEqualTo(racket);
         verify(userRepository).save(student);
-        verify(racketRepository, never()).save(any());
+        verify(racketRepository, never()).incrementStock(anyLong());
     }
 
     @Test
